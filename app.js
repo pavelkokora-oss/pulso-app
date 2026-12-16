@@ -597,9 +597,11 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (S.shee
 
 /* ---------- feature modules ---------- */
 const HOOKS = { after: [], booked: [], attended: [] };
-window.PULSO_FEATURES?.({ S, D, A, VIEWS, SHEETS, ACT, RESULTS, HOOKS, esc, ui, uif, render, renderSheet, refresh, push, back, toast, openSheet, persist, saveMe,
+const API = { S, D, A, VIEWS, SHEETS, ACT, RESULTS, HOOKS, esc, ui, uif, render, renderSheet, refresh, push, back, toast, openSheet, persist, saveMe,
   classesOn, freeOn, findItem, canUse, usage, plan, dur, V, distM, distTxt, stars, hash, toHM, toMin, nowMin, longDate, dayLabel, addDays, today0, ymd, parseYmd, dmy, thisMonth,
-  greeting, logo, cardSm, classRow, heart, giftLeft, whyTxt, eur, isFav, dayStrip, backBar, empty });
+  greeting, logo, cardSm, classRow, heart, giftLeft, whyTxt, eur, isFav, dayStrip, backBar, empty, useGift, returnGift };
+window.PULSO_FEATURES?.(API);
+window.PULSO_GROWTH?.(API);
 /* ---------- boot ---------- */
 const hot = window.claude?.hot;
 const snap = () => ({ tab: S.tab, stack: S.stack, sheet: S.sheet, f: S.f, tf: S.tf, q: S.q, day: S.day, tmin: S.tmin, tmax: S.tmax, venuesView: S.venuesView, dur: S.dur, plan: S.plan, draft: S.draft, favOnly: S.favOnly, schedDay: S.schedDay, onb: S.onb, chat: S.chat, MV });

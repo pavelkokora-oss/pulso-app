@@ -4,6 +4,7 @@ const { S, D, A, VIEWS, SHEETS, ACT, HOOKS, esc, ui, uif, render, renderSheet, p
   classesOn, freeOn, findItem, canUse, plan, V, distM, distTxt, stars, hash, toHM, toMin, nowMin, longDate, addDays, today0,
   ymd, parseYmd, thisMonth, greeting, logo, cardSm, giftLeft, whyTxt } = api;
 const $ = (s, r = document) => r.querySelector(s);
+const TIMERS = api.timers = []; const later = (f, ms) => TIMERS.push(setTimeout(f, ms));
 
 /* ================= preferences model ================= */
 const INTERESTS = [
@@ -155,7 +156,7 @@ function celebrate(first) {
     ${first ? `<div class="cel-g">${ui('gift', 20)}<span><b>Bonus class unlocked</b>Your second class is free too — use it this week.</span></div>` : ''}
     <button class="btn wide" data-a="celnext">${first ? 'Book my free second class' : 'Find my next class'}</button><button class="lnk c" data-a="celclose">Later</button></div>`;
   fx.classList.add('show');
-  setTimeout(() => nudge(first ? 'second' : 'comeback'), 4500);
+  later(() => nudge(first ? 'second' : 'comeback'), 4500);
 }
 
 /* ================= onboarding ================= */
@@ -200,7 +201,7 @@ function finishOnb(skip) {
   if (!skip) S.prefs = S.onb.d;
   S.onbDone = true; S.onb = null; S.tab = 'home'; S.stack = []; persist(); render();
   if (edit) return toast(skip ? 'No changes' : 'Preferences saved');
-  if (!skip) setTimeout(() => nudge('welcome'), 1800);
+  if (!skip) later(() => nudge('welcome'), 1800);
 }
 Object.assign(ACT, {
   onbnext: () => { S.onb.step = Math.min(STEPS.length - 1, S.onb.step + 1); render(); },
@@ -283,7 +284,7 @@ ACT.trialgo = () => {
   const k = S.pendingKey; S.pendingKey = null;
   if (k) ACT.book({ dataset: { key: k } }); else render();
 };
-HOOKS.booked.push(b => { if ((S.me.bookings || []).length === 1) setTimeout(() => nudge('reminder'), 3500); });
+HOOKS.booked.push(b => { if ((S.me.bookings || []).length === 1) later(() => nudge('reminder'), 3500); });
 HOOKS.attended.push(() => checkProgress());
 HOOKS.after.push(t => { if (['home', 'checkin', 'profile'].includes(t.v)) setTimeout(checkProgress, 400); });
 setInterval(checkProgress, 30000);
@@ -462,4 +463,5 @@ Object.assign(ACT, {
 });
 document.addEventListener('submit', e => { if (e.target.id === 'composer') { e.preventDefault(); const i = $('#ag-in'); const v = i.value; i.value = ''; agentAsk(v); } });
 HOOKS.after.push(t => { if (t.v === 'agent') scrollChat(); });
+api.F = { recs, attended, upcoming, sendPush, nudge, isDone, dayWord, xpInfo, streakWeeks, triedCats, flame, checkProgress, INTERESTS, slotOf };
 };
