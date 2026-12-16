@@ -64,7 +64,7 @@ const statusLine = () => {
 function memberCard(compact) {
   const me = S.me, p = plan(me.plan), pr = promoOn(), u = usage(null);
   return `<section class="mcard2"><div class="mc-h"><div><small>Your membership</small><b>${p.id}</b><p>${dur(me.dur).label} · ${pr ? `<s>${eur(basePrice())}</s> ` : ''}${eur(priceNow(), !!pr)} / month</p></div><span class="mc-tag">${p.checkins} check-ins${p.plus ? ` · ${p.plus} Plus` : ''}</span></div>
-    ${pr ? `<p class="mc-promo">${ui('gift', 16)} ${esc(pr.label)}: −${pr.pct}% until ${dmy(pr.until)}</p>` : ''}
+    ${pr ? `<p class="mc-promo">${ui('gift', 16)} ${esc(pr.label)}: −${pr.pct}% until ${dmy(pr.until)}</p>` : ''}${me.bonus > 0 ? `<p class="mc-promo">${ui('gift', 16)} ${me.bonus} free class${me.bonus > 1 ? 'es' : ''} to use · no check-in needed</p>` : ''}
     <div class="mc-u"><span>This month</span><span>${u.total} / ${p.checkins} check-ins</span></div><div class="meter sm"><i style="width:${Math.min(100, u.total / p.checkins * 100)}%"></i></div>
     <p class="mc-s">${statusLine()}</p>${compact ? '' : `<button class="btn ghost sm" data-a="manage">Manage membership</button>`}</section>`;
 }
@@ -83,6 +83,7 @@ VIEWS.profile = t => {
     h = h.replace(/<section class="mcard">[\s\S]*?<\/section>/, memberCard() + fitCard());
     h = h.replace('<nav class="menu">', `<nav class="menu"><button data-a="manage">${ui('tag', 20)}<span>Manage membership</span><em>${plan(S.me.plan).id}</em>${ui('chev', 18)}</button>`);
   }
+  if (S.me) h = h.replace('<nav class="menu">', `<nav class="menu"><button data-a="refopen">${ui('gift', 20)}<span>Invite friends</span><em>${earned() ? `+${earned()} class${earned() > 1 ? 'es' : ''}` : 'Get a free class'}</em>${ui('chev', 18)}</button>`);
   h = h.replace('<button class="btn ghost sm" data-a="dreset">', `<button class="btn ghost sm" data-a="scen">Open scenario switcher</button><button class="btn ghost sm" data-a="pmview">PM view: funnel & events</button><button class="btn ghost sm" data-a="dreset">`);
   return h;
 };
@@ -400,6 +401,7 @@ function setScenario(id) {
   if (id === 'active' || id === 'cancel') me = memNow({ checkins: thisMonthVisits(8), plan: 'Classic' });
   if (id === 'low') me = memberAcct({ start: ymd(addDays(today0(), -75)), checkins: [visit(40, 3), visit(33, 4), visit(25, 6), ...thisMonthVisits(1)] });
   if (id === 'renewal') me = memberAcct({ dur: 'annual', start: ymd(addDays(addMonths(today0(), -12), 4)), checkins: Array.from({ length: 92 }, (_, i) => visit(2 + Math.round(i * 3.8), i)) });
+  if (id === 'referral') me = memNow({ checkins: thisMonthVisits(4), bonus: 1, refs: [{ name: 'Maria', status: 'joined', at: ymd(addDays(today0(), -3)) }, { name: 'Jordi', status: 'invited', at: ymd(addDays(today0(), -1)) }] });
   if (id === 'winback') { const r = addDays(today0(), 3); me = memberAcct({ start: ymd(addMonths(r, -4)), cancelAt: ymd(r), checkins: [visit(20, 1), visit(12, 3), visit(5, 7)] }); }
   if (me) S.accounts[me.email] = me;
   S.me = me; if (me) { me.seenAtt = me.seenAtt ?? 0; me.evAtt = id === 'after1' ? 0 : (me.checkins.length + me.bookings.length); if (id !== 'after1' && id !== 'after2') me.seenAtt = me.checkins.length; }
@@ -407,6 +409,7 @@ function setScenario(id) {
   if (id === 'booked') { const r = F.recs(1)[0]; if (r) ACT.book({ dataset: { key: r.key } }); }
   if (id === 'cancel') { S.tab = 'profile'; S.stack = [{ v: 'manage' }]; S.cx = { step: 1 }; S.stack.push({ v: 'cancel' }); }
   if (id === 'low') { S.tab = 'profile'; }
+  if (id === 'referral') { S.tab = 'profile'; setTimeout(() => openSheet({ v: 'ref' }), 50); }
   render();
   toast(`Scenario: ${SCEN.find(x => x.id === id).t}`);
 }
@@ -437,7 +440,7 @@ SHEETS.pm = () => {
     ['First visit', a.length >= 1, a[0] ? `day ${day(a[0].date)}` : ''],
     ['Second visit ≤ 30 days', a.length >= 2 && second <= 30, second ? `day ${second}` : ''],
   ];
-  const KPI = [['App install rate', 'Welcome screen handoff, signed-in link, checklist step'], ['Second-visit rate (30 days)', 'Flame + bonus class, “same time next week”, pushes at preferred time, reschedule'], ['First-month cancellations', 'Checklist, plan-fit, pause, reason-based offer'], ['Plan-change completion', 'Upgrade at the limit, compare with your venues, one confirm screen']];
+  const KPI = [['App install rate', 'Welcome screen handoff, signed-in link, checklist step'], ['Second-visit rate (30 days)', 'Flame + bonus class, “same time next week”, pushes at preferred time, reschedule'], ['First-month cancellations', 'Checklist, plan-fit, pause, reason-based offer'], ['Plan-change completion', 'Upgrade at the limit, compare with your venues, one confirm screen'], ['Referral sign-ups', 'Invite card after the first visit, +1 free class for each friend who joins']];
   const fmt = p => Object.entries(p || {}).map(([k, v]) => `${k}=${v}`).join(' ');
   return `<header class="bar"><button class="ib" data-a="closesheet" aria-label="Close">${ui('close')}</button><h1>PM view</h1><div class="rt"></div></header><div class="pg">
     <h2 class="fh">This member's funnel</h2><ol class="fml">${steps.map(([t, d, s]) => `<li class="${d ? 'done' : ''}"><i>${d ? ui('check', 14) : ''}</i><span><b>${t}</b>${s ? `<small>${s}</small>` : ''}</span></li>`).join('')}</ol>
@@ -447,4 +450,52 @@ SHEETS.pm = () => {
 };
 ACT.pmview = () => openSheet({ v: 'pm' });
 ACT.evclear = () => { EV = []; try { localStorage.removeItem(EVK); } catch {} renderSheet(); };
+
+/* ================= invite a friend ================= */
+const REF_MAX = 5, FRIENDS = ['Maria', 'Jordi', 'Lucía', 'Pablo', 'Nuria', 'Marc', 'Laia'];
+function earned() { return (S.me?.refs || []).filter(x => x.status === 'joined').length; }
+const refCode = () => S.me ? `${(S.me.first.toUpperCase().normalize('NFD').replace(/[^A-Z]/g, '').slice(0, 6) || 'PULSO')}-${(hash(S.me.email) % 1679616).toString(36).toUpperCase().padStart(4, '0')}` : '';
+const refLink = () => `${location.origin}${location.pathname}?ref=${refCode()}`;
+SCEN.push({ g: 'Referral' }, { id: 'referral', t: 'Invite friends', s: '1 friend joined → +1 free class, share link' });
+SHEETS.ref = () => {
+  if (!S.me) return `<header class="bar"><button class="ib" data-a="closesheet" aria-label="Close">${ui('close')}</button><h1>Invite friends</h1><div class="rt"></div></header><div class="pg"><p class="mut">Log in to get your invite link.</p><button class="btn wide" data-a="login">Log in</button></div>`;
+  const list = S.me.refs || [], n = earned();
+  return `<header class="bar"><button class="ib" data-a="closesheet" aria-label="Close">${ui('close')}</button><h1>Invite friends</h1><div class="rt"></div></header><div class="pg">
+    <div class="gift-hero">${ui('gift', 56)}</div><h2 class="ttl c">Invite a friend,<br>get a free class</h2>
+    <p class="mut c">When a friend you invite becomes a Pulso member, you get +1 free class. It doesn't use a check-in.</p>
+    <div class="ref-code"><div><small>Your code</small><b>${refCode()}</b></div><button class="btn ghost sm" data-a="refcopy">Copy</button></div>
+    <button class="btn wide" data-a="refshare">${ui('share', 18)} Share invite link</button>
+    <ol class="ref-steps"><li><i>1</i><span>Send your link or code to a friend</span></li><li><i>2</i><span>They join Pulso with any membership</span></li><li><i>3</i><span>You get +1 free class — book any class with it</span></li></ol>
+    <div class="ref-p"><div class="sh"><b>Your free classes from invites</b><span class="mut small">${n} of ${REF_MAX} this year</span></div><div class="meter sm"><i style="width:${n / REF_MAX * 100}%"></i></div></div>
+    ${list.length ? `<h2 class="fh">Your invites</h2>${list.slice().reverse().map(x => `<div class="ref-r"><span class="av sm">${esc(x.name[0])}</span><span><b>${esc(x.name)}</b><small>${x.status === 'joined' ? `Joined ${dmy(parseYmd(x.at))}` : `Invited ${dmy(parseYmd(x.at))} · not joined yet`}</small></span>${x.status === 'joined' ? `<em class="ok">+1 class</em>` : `<em class="mut">Pending</em>`}</div>`).join('')}` : ''}
+    <button class="lnk c" data-a="refsim">Demo: simulate a friend joining</button>
+    <p class="mut small c">The free class is added after your friend's first payment. Up to ${REF_MAX} free classes a year.</p></div>`;
+};
+ACT.refopen = () => { track('referral_opened', { source: topView().v }); openSheet({ v: 'ref' }); };
+const copy = (t, msg) => { try { navigator.clipboard.writeText(t).then(() => toast(msg), () => toast(t)); } catch { toast(t); } };
+ACT.refcopy = () => { copy(refCode(), 'Code copied'); track('referral_shared', { via: 'code' }); };
+ACT.refshare = () => {
+  const url = refLink(), text = `I work out with Pulso — gyms, yoga, pools and spas across Barcelona with one membership. Join with my link: ${url}`;
+  track('referral_shared', { via: navigator.share ? 'share_sheet' : 'copy' });
+  if (navigator.share) navigator.share({ title: 'Join me on Pulso', text, url }).catch(() => {}); else copy(url, 'Invite link copied');
+};
+ACT.refsim = () => {
+  if (earned() >= REF_MAX) return toast(`You've reached ${REF_MAX} free classes this year`);
+  const list = S.me.refs || (S.me.refs = []), pend = list.find(x => x.status === 'invited');
+  const name = pend ? pend.name : FRIENDS.find(f => !list.some(x => x.name === f)) || 'Alex';
+  if (pend) Object.assign(pend, { status: 'joined', at: ymd(today0()) }); else list.push({ name, status: 'joined', at: ymd(today0()) });
+  S.me.bonus = (S.me.bonus || 0) + 1; saveMe(); track('referral_converted', { n: earned() });
+  renderSheet(); render();
+  setTimeout(() => F.sendPush({ title: `${name} joined Pulso!`, body: 'Thanks for the invite — your free class is ready. Book any class, it won\'t use a check-in.', tab: 'home' }), 600);
+};
+ACT.refhide = () => { S.me.refHide = true; saveMe(); render(); };
+const prevPromo = ACT.promo;
+ACT.promo = e => { const v = ($('#su-promo')?.value || '').trim().toUpperCase(); if (/^[A-Z]{1,6}-[A-Z0-9]{4}$/.test(v)) { S.draft.ref = v; track('referral_code_entered', { code: v }); toast('Code applied — your friend will get a free class when you join'); } else if (v) toast('This code isn\'t valid'); else prevPromo(e); };
+function refCard() {
+  if (!S.me || S.me.refHide || !F.attended().length || earned() >= REF_MAX) return '';
+  return `<section class="ref-c"><div class="gift-i">${ui('gift', 24)}</div><div><b>Invite a friend, get a free class</b><p>When a friend joins Pulso with your link, you get +1 class on us.</p><button class="btn sm" data-a="refopen">Invite friends</button></div><button class="ib sm x" data-a="refhide" aria-label="Dismiss">${ui('close', 16)}</button></section>`;
+}
+const prevHome2 = VIEWS.home;
+VIEWS.home = t => { const h = prevHome2(t), c = refCard(), a = '<section class="sec"><div class="sh"><h2>Trending in Barcelona</h2>'; return c ? h.replace(a, c + a) : h; };
+setTimeout(() => { const m = location.search.match(/[?&]ref=([A-Z]{1,6}-[A-Z0-9]{4})/i); if (m && !S.me) { S.draft.ref = m[1].toUpperCase(); toast('A friend invited you to Pulso'); } }, 300);
 };
