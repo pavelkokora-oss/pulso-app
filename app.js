@@ -8,13 +8,13 @@ const ui = A.ui, uif = A.uif;
 const KEY = 'pulso.v1';
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
 const saved = load();
-const persist = () => { try { localStorage.setItem(KEY, JSON.stringify({ me: S.me, favs: S.favs, accounts: S.accounts, locBanner: S.locBanner })); } catch {} };
+const persist = () => { try { localStorage.setItem(KEY, JSON.stringify({ me: S.me, favs: S.favs, accounts: S.accounts, locBanner: S.locBanner, prefs: S.prefs, onbDone: S.onbDone, notes: S.notes })); } catch {} };
 
 /* ---------- state ---------- */
 const emptyF = () => ({ cats: [], onsite: false, online: false, instant: false, free: false, area: null });
 const S = {
   tab: 'home', stack: [], sheet: null,
-  locBanner: saved.locBanner !== false, venuesView: 'list',
+  locBanner: saved.locBanner !== false, venuesView: 'map',
   q: '', f: emptyF(), tf: null, favOnly: false,
   day: 0, tmin: 300, tmax: 1380,
   seg: 'venue', more: {}, catQ: '', mapSel: null, mapMoved: false,
@@ -22,6 +22,7 @@ const S = {
   draft: { start: '', title: 'Mr', first: '', last: '', email: '', tax: '', news: false, terms: false },
   errs: {}, login: { email: '', err: '' },
   me: saved.me || null, favs: saved.favs || [], accounts: saved.accounts || {},
+  prefs: saved.prefs || null, onbDone: !!saved.onbDone, notes: saved.notes || [], onb: saved.onbDone ? null : { step: 0 }, chat: [],
 };
 const MAP_FULL = { x: 0, y: 0, w: 1000, h: 903 };
 let MV = { x: 120, y: 100, w: 680, h: 760 };
@@ -121,11 +122,13 @@ const filtersActive = () => { const f = S.f; return f.cats.length || f.onsite ||
 
 /* ---------- membership rules ---------- */
 function usage(vid) {
-  const all = [...(S.me?.bookings || []), ...(S.me?.checkins || [])].filter(x => thisMonth(x.date));
+  const all = [...(S.me?.bookings || []), ...(S.me?.checkins || [])].filter(x => thisMonth(x.date) && !x.free);
   return { total: all.length, venue: all.filter(x => x.vid === vid).length };
 }
 function canUse(v) {
   if (!S.me) return { ok: false, why: 'login' };
+  if (giftLeft()) return { ok: true, gift: true };
+  if (S.me.trial) return { ok: false, why: 'trial' };
   const lim = v.limits[S.me.plan];
   if (lim == null) return { ok: false, why: 'plan' };
   const u = usage(v.id), p = plan(S.me.plan);
@@ -134,6 +137,10 @@ function canUse(v) {
   return { ok: true };
 }
 
+const giftLeft = () => !!S.me && (!S.me.giftUsed || (S.me.bonus || 0) > 0);
+function useGift(entry) { if (!S.me.giftUsed) { S.me.giftUsed = true; entry.free = 'first'; } else { S.me.bonus = (S.me.bonus || 0) - 1; entry.free = 'bonus'; } }
+function returnGift(entry) { if (entry?.free === 'first') S.me.giftUsed = false; else if (entry?.free === 'bonus') S.me.bonus = (S.me.bonus || 0) + 1; }
+const saveMe = () => { S.accounts[S.me.email] = S.me; persist(); };
 /* ---------- reusable bits ---------- */
 const heart = (id, cls = '') => `<button class="fav ${cls}${isFav(id) ? ' on' : ''}" data-a="fav" data-id="${id}" aria-label="Save">${ui('heart', 20)}</button>`;
 const cardSm = v => `<article class="vc" data-a="venue" data-id="${v.id}"><div class="ph">${A.cover(v.art, hash(v.id) % 3)}${v.plus ? '<span class="plus">Plus</span>' : ''}</div><h3>${esc(v.name)}</h3><p class="mut">${v.cats.slice(0, 3).join(' · ')}</p>${stars(v.rating, v.reviews)}<p class="mut">${esc(v.district)} · ${distTxt(v)}</p></article>`;
@@ -225,10 +232,10 @@ const VIEWS = {
   },
   checkin() {
     if (!S.me) return `<div class="gate">${A.ILL.login}<h2>You have to log in</h2><p>Get access to hundreds of sports venues and wellness facilities in your city with just one membership.</p><button class="btn" data-a="login">Log in</button><button class="btn ghost" data-a="plans">See memberships</button></div>`;
-    const p = plan(S.me.plan), u = usage(null), up = (S.me.bookings || []).filter(b => b.date >= ymd(today0())).sort((a, b) => (a.date + a.t).localeCompare(b.date + b.t));
+    const p = plan(S.me.plan) || { id: 'Free trial', checkins: 2 }, u = usage(null), up = (S.me.bookings || []).filter(b => b.date >= ymd(today0())).sort((a, b) => (a.date + a.t).localeCompare(b.date + b.t));
     const hist = (S.me.checkins || []).filter(c => thisMonth(c.date)).slice().reverse();
     return `<header class="top"><h1>Check-in</h1></header>
-      <section class="qrcard"><div class="qr">${qr(S.me.email)}</div><div><b>${esc(S.me.first)} ${esc(S.me.last)}</b><p class="mut">${p.id} · member since ${dmy(parseYmd(S.me.start))}</p><p class="mut">Show this code at the reception, or scan the venue's code.</p></div></section>
+      <section class="qrcard"><div class="qr">${qr(S.me.email)}</div><div><b>${esc(S.me.first)} ${esc(S.me.last)}</b><p class="mut">${p.id} · ${S.me.trial ? 'since' : 'member since'} ${dmy(parseYmd(S.me.start))}</p><p class="mut">Show this code at the reception, or scan the venue's code.</p></div></section>
       <section class="sec"><div class="sh"><h2>This month</h2><span class="mut">${u.total} / ${p.checkins} check-ins</span></div><div class="meter"><i style="width:${Math.min(100, u.total / p.checkins * 100)}%"></i></div></section>
       <section class="sec"><div class="sh"><h2>Upcoming</h2></div>${up.length ? up.map(b => { const x = findItem(b.key); return x ? classRow(x) : ''; }).join('') : `<p class="mut pad">No bookings yet. <button class="lnk" data-a="tab" data-tab="classes">Find a class</button></p>`}</section>
       <section class="sec"><div class="sh"><h2>Visits</h2></div>${hist.length ? hist.map(c => { const v = V(c.vid); return `<div class="hrow" data-a="venue" data-id="${v.id}"><span class="hi">${A.icon(v.art, 18)}</span><span><b>${esc(v.name)}</b><small>${longDate(parseYmd(c.date))} · ${esc(c.name)}</small></span></div>`; }).join('') : '<p class="mut pad">No visits this month yet.</p>'}</section>`;
@@ -276,10 +283,11 @@ const VIEWS = {
     const x = findItem(key); if (!x) return backBar('Not found');
     const v = x.v, can = canUse(v), isToday = x.date === ymd(today0());
     let foot;
-    if (!S.me) foot = `<p class="fc">Your membership is inactive or you need to log in.</p><button class="btn wide" data-a="login">Log in</button>`;
+    if (!S.me) foot = `<p class="fc">Your membership is inactive or you need to log in.</p>${x.type === 'class' && x.left ? `<button class="btn wide gift" data-a="trial" data-key="${esc(key)}">${ui('gift', 18)} Book your first class free</button>` : ''}<button class="btn ${x.type === 'class' && x.left ? 'ghost ' : ''}wide" data-a="login">Log in</button>`;
     else if (x.type === 'class' && x.booked) foot = `<p class="fc ok">✓ You're booked · ${longDate(x.d)}, ${toHM(x.start)}</p><button class="btn ghost wide" data-a="cancel" data-key="${esc(key)}">Cancel booking</button>`;
     else if (x.type === 'free' && S.me.checkins?.some(c => c.vid === v.id && c.date === x.date)) foot = `<p class="fc ok">✓ Checked in today</p>`;
-    else if (!can.ok) foot = `<p class="fc">${esc(whyTxt(can))}</p>${can.why === 'plan' ? '<button class="btn wide" data-a="plans">Upgrade membership</button>' : ''}`;
+    else if (!can.ok) foot = `<p class="fc">${esc(whyTxt(can))}</p>${can.why === 'plan' || can.why === 'trial' ? `<button class="btn wide" data-a="plans">${can.why === 'trial' ? 'Choose a membership' : 'Upgrade membership'}</button>` : ''}`;
+    else if (x.type === 'class' && can.gift) foot = x.left ? `<p class="fc gift-t">${ui('gift', 16)} ${S.me.giftUsed ? 'Your bonus class is on us' : 'Your first class is on us'} · no check-in used</p><button class="btn wide" data-a="book" data-key="${esc(key)}">Book for free</button>` : `<p class="fc warn">This class is full.</p>`;
     else if (x.type === 'class') foot = x.left ? `<p class="fc">${x.left} of ${x.c.spots} spots left · counts as 1 check-in</p><button class="btn wide" data-a="book" data-key="${esc(key)}">Book</button>` : `<p class="fc warn">This class is full.</p>`;
     else foot = isToday ? `<p class="fc">No booking needed · counts as 1 check-in</p><button class="btn wide" data-a="checkin" data-id="${v.id}" data-name="${esc(x.c.name)}">Check in</button>` : `<p class="fc">Free training is open all day. Check in on the day you visit.</p>`;
     return `<div class="gal-wrap one"><div class="gi">${A.cover(v.art, hash(x.c.name) % 3)}</div><button class="ib fl l" data-a="back" aria-label="Back">${ui('back')}</button><div class="fl r"><button class="ib" data-a="share" aria-label="Share">${ui('share', 20)}</button></div></div>
@@ -341,7 +349,7 @@ const VIEWS = {
     return `<div class="gate"><span class="okc">${ui('check', 44)}</span><h2>Welcome to Pulso, ${esc(S.me.first)}!</h2><p>Your ${p.id} membership is active from ${dmy(parseYmd(S.me.start))}. ${p.checkins} check-ins per month across Barcelona.</p><button class="btn" data-a="done" data-tab="classes">Find a class</button><button class="btn ghost" data-a="done" data-tab="venues">Explore venues</button></div>`;
   },
 };
-const whyTxt = c => ({ login: 'Log in to book', plan: 'Not included in your membership', venue: `Monthly limit at this venue reached (${c.lim})`, total: 'All check-ins for this month are used' }[c.why] || '');
+const whyTxt = c => ({ login: 'Log in to book', plan: 'Not included in your membership', venue: `Monthly limit at this venue reached (${c.lim})`, total: 'All check-ins for this month are used', trial: 'Your free classes are used. Pick a membership to keep going' }[c.why] || '');
 const steps = n => `<ol class="steps">${['Select membership', 'Sign up', 'Payment'].map((t, i) => `<li class="${i + 1 < n ? 'done' : i + 1 === n ? 'on' : ''}"><i>${i + 1 < n ? ui('check', 12) : i + 1}</i>${t}</li>`).join('')}</ol>`;
 const logo = () => `<svg viewBox="0 0 88 24" height="22" aria-label="Pulso"><path d="M2 13h5l3-8 5 15 3-7h4" fill="none" stroke="#4c9dff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><text x="27" y="18" font-weight="800" font-size="17" fill="currentColor" font-family="Manrope,system-ui,sans-serif">pulso</text></svg>`;
 function qr(seed) {
@@ -437,17 +445,18 @@ function topView() { return S.stack.at(-1) || { v: S.tab }; }
 function render() {
   const scr = $('#scr');
   if (curKey) scrollPos[curKey] = scr.scrollTop;
-  const t = topView();
+  const t = S.onb ? { v: 'onb' } : topView();
   const k = keyOf(t);
-  scr.className = 'scr v-' + t.v + (S.stack.length ? ' deep' : '');
+  scr.className = 'scr v-' + t.v + (S.stack.length || S.onb ? ' deep' : '');
   scr.innerHTML = VIEWS[t.v](t);
   scr.scrollTop = scrollPos[k] || 0;
   curKey = k;
-  $('#tabs').hidden = !!S.stack.length;
-  $('#tabs').innerHTML = [['home', 'home', 'Home'], ['venues', 'pin', 'Venues'], ['classes', 'classes', 'Classes'], ['checkin', 'qr', 'Check-in'], ['profile', 'user', 'Profile']]
+  $('#tabs').hidden = !!S.stack.length || !!S.onb;
+  $('#tabs').innerHTML = [['home', 'home', 'Home'], ['venues', 'pin', 'Venues'], ['classes', 'classes', 'Classes'], ['agent', 'spark', 'Agent'], ['checkin', 'qr', 'Check-in'], ['profile', 'user', 'Profile']]
     .map(([id, ic, l]) => `<button class="${S.tab === id ? 'on' : ''}" data-a="tab" data-tab="${id}">${uif(ic, 24)}<span>${l}</span></button>`).join('');
   renderSheet();
   afterRender();
+  HOOKS.after.forEach(f => f(t));
 }
 function renderSheet() {
   const sh = $('#sheet');
@@ -540,7 +549,7 @@ const ACT = {
   wipe: () => { if (S.me) delete S.accounts[S.me.email]; S.me = null; persist(); render(); toast('Demo account deleted'); },
   plans: () => { S.sheet = null; push({ v: 'plans' }); },
   dur: e => { S.dur = e.dataset.d; render(); },
-  pickplan: e => { S.plan = e.dataset.p; if (S.me) { S.me.plan = S.plan; S.me.dur = S.dur; S.accounts[S.me.email] = S.me; persist(); S.stack.pop(); render(); toast(`Switched to ${S.plan}`); return; } S.errs = {}; push({ v: 'signup' }); },
+  pickplan: e => { S.plan = e.dataset.p; if (S.me?.trial) { Object.assign(S.draft, { first: S.me.first, last: S.me.last || '', email: S.me.email, terms: true }); push({ v: 'payment' }); return; } if (S.me) { S.me.plan = S.plan; S.me.dur = S.dur; S.accounts[S.me.email] = S.me; persist(); S.stack.pop(); render(); toast(`Switched to ${S.plan}`); return; } S.errs = {}; push({ v: 'signup' }); },
   promoopen: () => { S.promo = true; render(); },
   promo: () => toast('Promo codes are not active in the demo'),
   tosummary: () => {
@@ -552,16 +561,19 @@ const ACT = {
     push({ v: 'payment' });
   },
   pay: () => { const d = S.draft, em = d.email.trim().toLowerCase();
-    S.me = { first: d.first.trim(), last: d.last.trim(), email: em, title: d.title, plan: S.plan, dur: S.dur, start: d.start || ymd(today0()), bookings: [], checkins: [] };
+    const prev = S.accounts[em] || {};
+    S.me = { ...prev, first: d.first.trim(), last: d.last.trim(), email: em, title: d.title, plan: S.plan, dur: S.dur, start: d.start || ymd(today0()), trial: false, bookings: prev.bookings || [], checkins: prev.checkins || [] };
     S.accounts[em] = S.me; persist(); S.draft = { start: '', title: 'Mr', first: '', last: '', email: '', tax: '', news: false, terms: false };
     S.stack = [{ v: 'welcome' }]; render(); },
   done: e => { S.tab = e.dataset.tab; S.stack = []; render(); },
   book: e => { const x = findItem(e.dataset.key), c = canUse(x.v); if (!c.ok) return toast(whyTxt(c));
-    S.me.bookings.push({ key: x.key, vid: x.v.id, date: x.date, t: x.t, name: x.c.name }); S.accounts[S.me.email] = S.me; persist(); render(); toast(`Booked: ${x.c.name}, ${toHM(x.start)}`); },
-  cancel: e => { S.me.bookings = S.me.bookings.filter(b => b.key !== e.dataset.key); S.accounts[S.me.email] = S.me; persist(); render(); toast('Booking cancelled'); },
+    const b = { key: x.key, vid: x.v.id, date: x.date, t: x.t, name: x.c.name, cat: x.c.cat }; if (c.gift) useGift(b);
+    S.me.bookings.push(b); saveMe(); render(); toast(b.free ? `Booked for free: ${x.c.name}, ${toHM(x.start)}` : `Booked: ${x.c.name}, ${toHM(x.start)}`); HOOKS.booked.forEach(f => f(b)); },
+  cancel: e => { returnGift(S.me.bookings.find(b => b.key === e.dataset.key)); S.me.bookings = S.me.bookings.filter(b => b.key !== e.dataset.key); saveMe(); render(); toast('Booking cancelled'); },
   checkin: e => { const v = V(e.dataset.id), c = canUse(v); if (!c.ok) return toast(whyTxt(c));
     if (S.me.checkins.some(x => x.vid === v.id && x.date === ymd(today0()))) return toast('Already checked in here today');
-    S.me.checkins.push({ vid: v.id, date: ymd(today0()), name: e.dataset.name || (v.free?.[0]?.name || 'Visit') }); S.accounts[S.me.email] = S.me; persist(); S.sheet = null; render(); toast(`Checked in at ${v.name}`); },
+    const ci = { vid: v.id, date: ymd(today0()), t: toHM(nowMin()), name: e.dataset.name || (v.free?.[0]?.name || 'Visit'), cat: v.cats[0] }; if (c.gift) useGift(ci);
+    S.me.checkins.push(ci); saveMe(); S.sheet = null; render(); toast(`Checked in at ${v.name}`); HOOKS.attended.forEach(f => f(ci)); },
 };
 
 /* ---------- events ---------- */
@@ -583,9 +595,14 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (S.sheet) ACT.closesheet(); else if (S.stack.length) back(); } if (e.key === 'Enter' && e.target.id === 'li-pw') ACT.dologin(); });
 
+/* ---------- feature modules ---------- */
+const HOOKS = { after: [], booked: [], attended: [] };
+window.PULSO_FEATURES?.({ S, D, A, VIEWS, SHEETS, ACT, RESULTS, HOOKS, esc, ui, uif, render, renderSheet, refresh, push, back, toast, openSheet, persist, saveMe,
+  classesOn, freeOn, findItem, canUse, usage, plan, dur, V, distM, distTxt, stars, hash, toHM, toMin, nowMin, longDate, dayLabel, addDays, today0, ymd, parseYmd, dmy, thisMonth,
+  greeting, logo, cardSm, classRow, heart, giftLeft, whyTxt, eur, isFav, dayStrip, backBar, empty });
 /* ---------- boot ---------- */
 const hot = window.claude?.hot;
-const snap = () => ({ tab: S.tab, stack: S.stack, sheet: S.sheet, f: S.f, tf: S.tf, q: S.q, day: S.day, tmin: S.tmin, tmax: S.tmax, venuesView: S.venuesView, dur: S.dur, plan: S.plan, draft: S.draft, favOnly: S.favOnly, schedDay: S.schedDay, MV });
+const snap = () => ({ tab: S.tab, stack: S.stack, sheet: S.sheet, f: S.f, tf: S.tf, q: S.q, day: S.day, tmin: S.tmin, tmax: S.tmax, venuesView: S.venuesView, dur: S.dur, plan: S.plan, draft: S.draft, favOnly: S.favOnly, schedDay: S.schedDay, onb: S.onb, chat: S.chat, MV });
 function start(d) {
   if (d && d.tab) { Object.assign(S, { ...d, MV: undefined }); if (d.MV) MV = d.MV; }
   render();
