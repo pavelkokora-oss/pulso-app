@@ -74,11 +74,22 @@ window.PULSO_ART = (() => {
   function ui(name, size = 22, extra = '') {
     return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${UI[name]}</svg>`;
   }
+  // Filled icons (tab bar style)
+  const UIF = {
+    home: '<path d="M12 2.6 2.4 10.4c-.5.4-.2 1.1.4 1.1h1.7v8.3c0 .6.5 1.1 1.1 1.1h4.2v-6.2h4.4v6.2h4.2c.6 0 1.1-.5 1.1-1.1v-8.3h1.7c.6 0 .9-.7.4-1.1z"/>',
+    pin: '<path fill-rule="evenodd" d="M12 1.8a7.7 7.7 0 0 0-7.7 7.7c0 5.6 6.6 12 7.2 12.6.3.3.7.3 1 0 .6-.6 7.2-7 7.2-12.6A7.7 7.7 0 0 0 12 1.8zm0 10.6a2.9 2.9 0 1 1 0-5.8 2.9 2.9 0 0 1 0 5.8z"/>',
+    classes: '<g transform="rotate(18 12 12)"><rect x="9.6" y="1.6" width="4.8" height="2.6" rx=".8"/><path d="M8.9 5.2h6.2l1 2.9v12.6c0 .9-.7 1.6-1.6 1.6H9.5c-.9 0-1.6-.7-1.6-1.6V8.1z"/></g>',
+    qr: '<path fill-rule="evenodd" d="M3 4.2C3 3.5 3.5 3 4.2 3h5.6c.7 0 1.2.5 1.2 1.2v5.6c0 .7-.5 1.2-1.2 1.2H4.2C3.5 11 3 10.5 3 9.8zm2.2 1v3.6h3.6V5.2zM13 4.2c0-.7.5-1.2 1.2-1.2h5.6c.7 0 1.2.5 1.2 1.2v5.6c0 .7-.5 1.2-1.2 1.2h-5.6c-.7 0-1.2-.5-1.2-1.2zm2.2 1v3.6h3.6V5.2zM3 14.2c0-.7.5-1.2 1.2-1.2h5.6c.7 0 1.2.5 1.2 1.2v5.6c0 .7-.5 1.2-1.2 1.2H4.2c-.7 0-1.2-.5-1.2-1.2zm2.2 1v3.6h3.6v-3.6z"/><rect x="13" y="13" width="3.4" height="3.4" rx=".6"/><rect x="17.6" y="17.6" width="3.4" height="3.4" rx=".6"/><rect x="17.6" y="13" width="3.4" height="3.4" rx=".6"/><rect x="13" y="17.6" width="3.4" height="3.4" rx=".6"/>',
+    user: '<path fill-rule="evenodd" d="M12 1.8a10.2 10.2 0 1 0 0 20.4 10.2 10.2 0 0 0 0-20.4zm0 3.8a3.7 3.7 0 1 1 0 7.4 3.7 3.7 0 0 1 0-7.4zm0 14.6c-2.6 0-4.9-1.2-6.4-3 1-2 3.5-3.4 6.4-3.4s5.4 1.4 6.4 3.4a8.2 8.2 0 0 1-6.4 3z"/>',
+  };
+  function uif(name, size = 22) {
+    return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="currentColor" aria-hidden="true">${UIF[name]}</svg>`;
+  }
   // Empty-state & login illustrations (own drawings)
   const ILL = {
     search: `<svg viewBox="0 0 220 170" aria-hidden="true"><path d="M30 95c-8-38 22-75 70-80 48-6 95 12 100 52 6 42-24 85-78 88-52 3-84-22-92-60z" fill="var(--blob)"/><g fill="#fff" stroke="#15171a" stroke-width="3.5"><circle cx="85" cy="85" r="28"/><circle cx="142" cy="85" r="28"/><rect x="104" y="72" width="20" height="14" rx="4"/></g><g fill="none" stroke="#15171a" stroke-width="3.5"><circle cx="85" cy="85" r="15"/><circle cx="142" cy="85" r="15"/></g><circle cx="80" cy="80" r="4" fill="#15171a"/><circle cx="137" cy="80" r="4" fill="#15171a"/></svg>`,
-    login: `<svg viewBox="0 0 220 170" aria-hidden="true"><path d="M24 92c-6-40 26-76 76-80 50-4 96 18 98 58 3 44-30 84-84 86-50 2-84-24-90-64z" fill="var(--accent)" opacity=".9"/><g fill="#fff" stroke="#15171a" stroke-width="3.5" stroke-linejoin="round"><path d="M50 50 90 38l40 12 40-12v86l-40 12-40-12-40 12z"/></g><g stroke="#15171a" stroke-width="3"><path d="M90 38v86M130 50v86"/></g><g fill="#15171a"><path d="M70 92s-12-10-12-19a12 12 0 0 1 24 0c0 9-12 19-12 19z"/><path d="M150 78s-10-8-10-16a10 10 0 0 1 20 0c0 8-10 16-10 16z"/></g><circle cx="70" cy="73" r="4" fill="#fff"/><circle cx="150" cy="62" r="3.5" fill="#fff"/></svg>`,
-    profile: `<svg viewBox="0 0 220 170" aria-hidden="true"><path d="M26 90c-4-40 30-74 80-78 50-3 92 20 94 60 2 44-32 82-86 84-52 2-84-26-88-66z" fill="var(--accent)" opacity=".9"/><g fill="none" stroke="#15171a" stroke-width="4" stroke-linecap="round"><path d="M62 70v40M158 70v40M50 80v20M170 80v20M62 90h96"/></g><g fill="#fff" stroke="#15171a" stroke-width="3.5"><circle cx="110" cy="50" r="12"/><path d="M92 140c2-18 8-28 18-28s16 10 18 28z"/></g></svg>`,
+    login: `<svg viewBox="0 0 220 170" aria-hidden="true"><path d="M24 92c-6-40 26-76 76-80 50-4 96 18 98 58 3 44-30 84-84 86-50 2-84-24-90-64z" fill="#9ec5f3"/><g fill="#fff" stroke="#15171a" stroke-width="3.5" stroke-linejoin="round"><path d="M50 50 90 38l40 12 40-12v86l-40 12-40-12-40 12z"/></g><g stroke="#15171a" stroke-width="3"><path d="M90 38v86M130 50v86"/></g><g fill="#15171a"><path d="M70 92s-12-10-12-19a12 12 0 0 1 24 0c0 9-12 19-12 19z"/><path d="M150 78s-10-8-10-16a10 10 0 0 1 20 0c0 8-10 16-10 16z"/></g><circle cx="70" cy="73" r="4" fill="#fff"/><circle cx="150" cy="62" r="3.5" fill="#fff"/></svg>`,
+    profile: `<svg viewBox="0 0 220 170" aria-hidden="true"><path d="M26 90c-4-40 30-74 80-78 50-3 92 20 94 60 2 44-32 82-86 84-52 2-84-26-88-66z" fill="#9ec5f3"/><g fill="none" stroke="#15171a" stroke-width="4" stroke-linecap="round"><path d="M62 70v40M158 70v40M50 80v20M170 80v20M62 90h96"/></g><g fill="#fff" stroke="#15171a" stroke-width="3.5"><circle cx="110" cy="50" r="12"/><path d="M92 140c2-18 8-28 18-28s16 10 18 28z"/></g></svg>`,
   };
-  return { cover, icon, ui, ILL };
+  return { cover, icon, ui, uif, ILL };
 })();

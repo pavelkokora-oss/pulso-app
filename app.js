@@ -2,7 +2,7 @@
 const D = window.PULSO_DATA, A = window.PULSO_ART;
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const ui = A.ui;
+const ui = A.ui, uif = A.uif;
 
 /* ---------- persistence ---------- */
 const KEY = 'pulso.v1';
@@ -261,7 +261,7 @@ const VIEWS = {
       <h1 class="ttl">${esc(v.name)}</h1>${stars(v.rating, v.reviews, true)}
       ${v.plus ? '<p class="plusnote">Plus venue · available on Premium and Max</p>' : ''}
       <section class="blk"><h2>About This Venue</h2><p class="${S.more.about ? '' : 'clamp'}">${esc(v.about)}</p><button class="lnk" data-a="more" data-k="about">${S.more.about ? 'Read Less' : 'Read More'}</button></section>
-      <section class="blk"><h2>More Information</h2><p class="ir">${ui('pin', 18)} ${esc(v.addr)}</p><p class="ir">${ui('clock', 18)} ${esc(v.hours)}</p></section>
+      <section class="blk"><h2>More Information</h2><p class="ir">${uif('pin', 20)} ${esc(v.addr)}</p><p class="ir">${ui('clock', 18)} ${esc(v.hours)}</p></section>
       <section class="blk"><h2>Available activities</h2><div class="tags">${v.cats.map(c => `<span>${c}</span>`).join('')}</div></section>
       <section class="blk"><h2>Important Info</h2><p>${esc(v.info)}</p></section>
       <section class="blk"><h2>Visit Limits</h2><div class="seg"><button class="${seg === 'venue' ? 'on' : ''}" data-a="seg" data-s="venue">This Venue</button><button class="${seg === 'group' ? 'on' : ''}" data-a="seg" data-s="group">Partner Group</button></div>
@@ -343,7 +343,7 @@ const VIEWS = {
 };
 const whyTxt = c => ({ login: 'Log in to book', plan: 'Not included in your membership', venue: `Monthly limit at this venue reached (${c.lim})`, total: 'All check-ins for this month are used' }[c.why] || '');
 const steps = n => `<ol class="steps">${['Select membership', 'Sign up', 'Payment'].map((t, i) => `<li class="${i + 1 < n ? 'done' : i + 1 === n ? 'on' : ''}"><i>${i + 1 < n ? ui('check', 12) : i + 1}</i>${t}</li>`).join('')}</ol>`;
-const logo = () => `<svg viewBox="0 0 88 24" height="22" aria-label="Pulso"><path d="M2 13h5l3-8 5 15 3-7h4" fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><text x="27" y="18" font-weight="800" font-size="17" fill="currentColor" font-family="Manrope,system-ui,sans-serif">pulso</text></svg>`;
+const logo = () => `<svg viewBox="0 0 88 24" height="22" aria-label="Pulso"><path d="M2 13h5l3-8 5 15 3-7h4" fill="none" stroke="#4c9dff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><text x="27" y="18" font-weight="800" font-size="17" fill="currentColor" font-family="Manrope,system-ui,sans-serif">pulso</text></svg>`;
 function qr(seed) {
   let h = hash(seed || 'pulso'), cells = '';
   const n = 21, on = (x, y) => { const f = (a, b) => x >= a && x < a + 7 && y >= b && y < b + 7; return f(0, 0) || f(n - 7, 0) || f(0, n - 7); };
@@ -445,7 +445,7 @@ function render() {
   curKey = k;
   $('#tabs').hidden = !!S.stack.length;
   $('#tabs').innerHTML = [['home', 'home', 'Home'], ['venues', 'pin', 'Venues'], ['classes', 'classes', 'Classes'], ['checkin', 'qr', 'Check-in'], ['profile', 'user', 'Profile']]
-    .map(([id, ic, l]) => `<button class="${S.tab === id ? 'on' : ''}" data-a="tab" data-tab="${id}">${ui(ic, 23)}<span>${l}</span></button>`).join('');
+    .map(([id, ic, l]) => `<button class="${S.tab === id ? 'on' : ''}" data-a="tab" data-tab="${id}">${uif(ic, 24)}<span>${l}</span></button>`).join('');
   renderSheet();
   afterRender();
 }
