@@ -599,3 +599,4 @@ body.desk .fl{top:22px}body.desk .fl.l{left:20px}body.desk .fl.r{right:20px}
 .flm-d i.gift.on{border-color:#3ccf7a;background:#1d3a26;color:#5fd895}
 .flm-mini em{border:1px solid rgba(255,213,74,.4);background:#2a2516;color:#ffd54a}.flm-mini em.on{border-color:#3ccf7a;background:#1d3a26;color:#5fd895}
 .flm-mini.big em{border-style:solid}
+.hdr-r,.flame-chip,.flame-chip b{flex:none}

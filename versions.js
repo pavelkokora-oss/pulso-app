@@ -322,8 +322,9 @@ const V1F = [
   { id: 'v1btns', t: 'Manage membership: pause, change, cancel', d: 'Membership card in Profile is info only; actions are in Manage membership', k: 'Self-service', run: () => { sc('v1member'); S.stack = [{ v: 'manage' }]; render(); } },
   { id: 'v1cancel', t: 'Cancel: reason → offer → cancel', d: 'One offer that matches the reason, then an honest confirm', k: '1st-month cancels', run: () => sc('v1cancel') },
   { id: 'v1down', t: 'Downgrade only when asked', d: 'When you pick a cheaper plan, or say you use it too little', k: '1st-month cancels', run: () => { sc('v1cancel'); S.cx = { step: 2, reason: 'usage' }; render(); } },
-  { id: 'v1near', t: 'Running out → upgrade in Profile', d: '8 of 10 check-ins used', k: 'Plan-change completion', run: () => { sc('v1near'); G.flash('.fit.up'); } },
-  { id: 'v1out', t: 'Used up → upgrade on Home', d: '“Don\'t hold back” when check-ins hit zero', k: 'Plan-change completion', run: () => { sc('v1out'); G.flash('.out-c'); } },
+  { id: 'v1near', t: 'Running out → upgrade in Profile', d: '8 of 10 check-ins used', k: 'Upsell', run: () => { sc('v1near'); G.flash('.fit.up'); } },
+  { id: 'v1out', t: 'Used up → upgrade on Home', d: '“Don\'t hold back” when check-ins hit zero', k: 'Upsell', run: () => { sc('v1out'); G.flash('.out-c'); } },
+  { id: 'v1limit', t: 'Upgrade from a locked venue', d: 'Venue not in your plan → “Upgrade to Premium and check in”, with the price difference', k: 'Upsell', run: () => { sc('v1member'); quiet(); salt(); G.flash('.act'); } },
   { g: 'Analytics' },
   { id: 'v1pm', t: 'PM view: funnel & events', d: 'Where this member is in the funnel, tracked events', k: 'All KPIs', run: () => ACT.pmview() },
 ];
