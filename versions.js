@@ -9,10 +9,10 @@ const timers = () => api.timers || (api.timers = []);
 const later = (fn, ms) => timers().push(setTimeout(fn, ms));
 
 /* ================= which feature is on in which version ================= */
-const ALL = ['gift', 'streak', 'loyalty', 'visited', 'agent', 'winback', 'renewal', 'upsellHome', 'fit', 'checklist', 'fmReward', 'habit', 'ref', 'expect', 'resched', 'because', 'month', 'outHome', 'upProfile', 'mgButtons', 'support', 'pushSeries', 'reminders'];
+const ALL = ['gift', 'streak', 'loyalty', 'visited', 'agent', 'winback', 'renewal', 'upsellHome', 'fit', 'checklist', 'fmReward', 'habit', 'ref', 'expect', 'resched', 'because', 'month', 'outHome', 'upProfile', 'support', 'pushSeries', 'reminders'];
 const ALLOW = {
   full: new Set(ALL.filter(k => !['month', 'outHome', 'upProfile', 'mgButtons', 'gift', 'streak', 'checklist', 'fmReward'].includes(k))),
-  v1: new Set(['visited', 'renewal', 'because', 'month', 'outHome', 'upProfile', 'mgButtons', 'support', 'pushSeries', 'reminders']),
+  v1: new Set(['visited', 'renewal', 'because', 'month', 'outHome', 'upProfile', 'support', 'pushSeries', 'reminders']),
   v2: new Set(['renewal', 'fit', 'checklist', 'habit', 'expect', 'resched', 'reminders']),
 };
 const on = k => (ALLOW[S.ver] || ALLOW.full).has(k);
@@ -131,11 +131,8 @@ VIEWS.profile = t => {
   let h = prevProfile(t);
   if (member()) {
     const me = S.me;
-    if (on('mgButtons')) {
-      const btns = me.cancelAt ? `<div class="mg3"><button class="btn sm" data-a="undocancel">Keep my membership</button></div>`
-        : `<div class="mg3">${me.pause ? `<button class="btn ghost sm" data-a="resume">${ui('clock', 16)} End pause</button>` : `<button class="btn ghost sm" data-a="pausesheet">${ui('clock', 16)} Pause</button>`}<button class="btn ghost sm" data-a="plans">${ui('tag', 16)} Change plan</button></div><button class="lnk mg-more" data-a="manage">Manage membership: pause, change or cancel ${ui('chev', 14)}</button>`;
-      h = h.replace(/(<section class="mcard2">[\s\S]*?)<button class="btn ghost sm" data-a="manage">Manage membership<\/button>(<\/section>)/, `$1${btns}$2`);
-    }
+    // V1/V2: the membership card is information only; managing lives in the Manage membership row below
+    if (S.ver !== 'full') h = h.replace(/(<section class="mcard2">[\s\S]*?)<button class="btn ghost sm" data-a="manage">Manage membership<\/button>(<\/section>)/, '$1$2');
     if (on('upProfile') && G.fit().kind === 'up') h = h.replace(/(<section class="mcard2">[\s\S]*?<\/section>)/, `$1${G.fitCard()}`);
   }
   if (on('support')) h = h.replace('<nav class="menu">', `<nav class="menu"><button data-a="support">${ui('info', 20)}<span>Help & support</span><em>Live chat</em>${ui('chev', 18)}</button>`);
@@ -236,7 +233,7 @@ const V1F = [
   { g: 'Retention & reputation' },
   { id: 'v1support', t: 'Customer support in the app', d: 'Live chat: check-in, no-show fee, payments, plan, venue', k: 'Retention · rating', run: () => { sc('v1member'); ACT.support(); } },
   { g: 'Membership management' },
-  { id: 'v1btns', t: 'Pause and Change plan in Profile', d: 'Right on the membership card; cancel is in Manage membership', k: 'Self-service', run: () => { sc('v1member'); G.flash('.mg3'); } },
+  { id: 'v1btns', t: 'Manage membership: pause, change, cancel', d: 'Membership card in Profile is info only; actions are in Manage membership', k: 'Self-service', run: () => { sc('v1member'); S.stack = [{ v: 'manage' }]; render(); } },
   { id: 'v1cancel', t: 'Cancel: reason → offer → cancel', d: 'One offer that matches the reason, then an honest confirm', k: '1st-month cancels', run: () => sc('v1cancel') },
   { id: 'v1down', t: 'Downgrade only when asked', d: 'When you pick a cheaper plan, or say you use it too little', k: '1st-month cancels', run: () => { sc('v1cancel'); S.cx = { step: 2, reason: 'usage' }; render(); } },
   { id: 'v1near', t: 'Running out → upgrade in Profile', d: '8 of 10 check-ins used', k: 'Plan-change completion', run: () => { sc('v1near'); G.flash('.fit.up'); } },
