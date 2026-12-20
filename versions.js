@@ -156,6 +156,8 @@ VIEWS.profile = t => {
     if (S.ver !== 'full') h = h.replace(/(<section class="mcard2">[\s\S]*?)<button class="btn ghost sm" data-a="manage">Manage membership<\/button>(<\/section>)/, '$1$2');
     if (on('upProfile') && G.fit().kind === 'up') h = h.replace(/(<section class="mcard2">[\s\S]*?<\/section>)/, `$1${G.fitCard()}`);
   }
+  if (on('month') && S.me && F.attended().length) { const r = inRow(), next = r < 5 ? 5 : r < 10 ? 10 : 0;
+    h = h.replace('<nav class="menu">', `<button class="flm-p" data-a="flamesheet">${F.flame(28)}<span><b>${r} in a row</b><small>${next ? `${next - r} more to a free class` : 'Free classes earned'}</small></span><span class="flm-mini">${Array.from({ length: 5 }, (_, i) => i < 4 ? `<i class="${i < (r && r % 5 === 0 ? 4 : r % 5) ? 'on' : ''}"></i>` : `<em class="${r && r % 5 === 0 ? 'on' : ''}">${ui('gift', 14)}</em>`).join('')}</span>${ui('chev', 18)}</button><nav class="menu">`); }
   if (on('support')) h = h.replace('<nav class="menu">', `<nav class="menu"><button data-a="support">${ui('info', 20)}<span>Help & support</span><em>Live chat</em>${ui('chev', 18)}</button>`);
   return h;
 };
@@ -178,12 +180,15 @@ const inRow = () => {
   if ((today0() - d.at(-1)) / 864e5 > 7) return 0;
   let n = 1; for (let i = d.length - 1; i > 0; i--) { if ((d[i] - d[i - 1]) / 864e5 > 7) break; n++; } return n;
 };
+const flameCells = r => Array.from({ length: 10 }, (_, i) => { const n = i + 1, g = n % 5 === 0, done = n <= r;
+  return g ? `<i class="gift${done ? ' on' : ''}">${ui('gift', 20)}<small>${done ? 'Earned' : '+1 free'}</small></i>` : `<i class="${done ? 'on' : ''}">${done ? F.flame(18) : n}</i>`; }).join('');
 SHEETS.flame = () => {
-  const r = inRow(), goal = r < 5 ? 5 : 10, mv = monthVisits();
+  const r = inRow(), mv = monthVisits(), next = r < 5 ? 5 : r < 10 ? 10 : 0;
   return `<header class="bar"><button class="ib" data-a="closesheet" aria-label="Close">${ui('close')}</button><h1>Your flame</h1><div class="rt"></div></header>
   <div class="pg flm"><div class="flm-h">${F.flame(44)}<div><b>${r} in a row</b><small>${mv} visit${mv === 1 ? '' : 's'} this month</small></div></div>
-  <div class="flm-d">${Array.from({ length: goal }, (_, i) => `<i class="${i < r ? 'on' : ''}">${i < r ? F.flame(18) : i + 1}</i>`).join('')}</div>
-  <p class="flm-t">${r >= 10 ? '<b>10 in a row — 2 free classes earned.</b> Keep going!' : r >= 5 ? `<b>Free class earned!</b> ${10 - r} more in a row for another one.` : `<b>${5 - r} more in a row → 1 free class.</b> 10 in a row → one more.`}</p>
+  <p class="flm-t">Every 5th visit in a row is a <b>free class</b> — it doesn't use a check-in.</p>
+  <div class="flm-d">${flameCells(r)}</div>
+  <p class="flm-t">${next ? `<b>${next - r} more visit${next - r === 1 ? '' : 's'}</b> to your next 🎁 free class.` : '<b>Both free classes earned.</b> The flame keeps going!'}${r >= 5 ? ` <span class="ok">✓ ${r >= 10 ? 2 : 1} free class${r >= 10 ? 'es' : ''} earned</span>` : ''}</p>
   <p class="mut flm-s">Visit at least once a week to keep the flame. A week off starts it again.</p>
   <button class="btn wide" data-a="celnext">Book my next class</button></div>`;
 };
