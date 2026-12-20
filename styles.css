@@ -584,3 +584,4 @@ svg{display:block}
 .cel-fl p{margin:8px 0 0;font-size:13.5px;line-height:1.4}
 .flm-mini.big{justify-content:center;gap:8px}.flm-mini.big i{display:grid;place-items:center;width:28px;height:28px;border-radius:9px;background:rgba(255,255,255,.12)}.flm-mini.big i.on{background:#3a2412}
 .flm-mini.big em{width:28px;height:28px;border-radius:9px;border:1px dashed #3d6aa8}
+@media (min-width:1000px){.demo-c,#demo-fab{display:none!important}}
