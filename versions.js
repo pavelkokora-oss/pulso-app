@@ -94,6 +94,7 @@ function legend(first) {
   const conf = Array.from({ length: 36 }, (_, k) => `<i style="--x:${(hash('c' + k) % 100)}%;--d:${(hash('d' + k) % 900) / 1000 + .6}s;--c:${['#0066d3', '#83bef1', '#ffd54a', '#ff7a2e', '#ffffff'][k % 5]};--r:${hash('r' + k) % 360}deg"></i>`).join('');
   fx.innerHTML = `<div class="conf">${conf}</div><div class="cel"><div class="cel-f">${F.flame(84)}</div>
     ${legendText(mv)}
+    ${mv <= 1 ? `<div class="cel-fl"><div class="flm-mini big">${Array.from({ length: 4 }, (_, i) => `<i class="${i < 1 ? 'on' : ''}">${i < 1 ? F.flame(14) : ''}</i>`).join('')}<em>${ui('gift', 16)}</em></div><p><b>Every 5 visits in a row = 1 free class.</b> One down, four to go. Visit at least once a week to keep the flame going.</p></div>` : ''}
     <div class="cel-r"><span><b>${mv}</b><small>visit${mv === 1 ? '' : 's'} in ${monthName()}</small></span>${l != null ? `<span><b>${l}</b><small>check-ins left</small></span>` : ''}</div>
     <button class="btn wide" data-a="celnext">Book my next class</button><button class="lnk c" data-a="celclose">Later</button></div>`;
   fx.classList.add('show');
