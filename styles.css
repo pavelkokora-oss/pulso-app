@@ -604,3 +604,7 @@ body.desk .fl{top:22px}body.desk .fl.l{left:20px}body.desk .fl.r{right:20px}
 .msg-sys.dm{color:#ffd54a;font-weight:700}
 .sup-dn{margin:0 0 10px}
 .btn.sup-hum{display:flex;align-items:center;justify-content:center;gap:6px;margin:12px auto 4px}
+
+/* centre icons in floating round buttons; keep the heart icon at 20px on cover images */
+.ib.fl{display:grid;place-items:center}
+.ph .fav svg{width:20px;height:20px}
