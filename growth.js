@@ -377,12 +377,17 @@ const SCEN = [
   { g: 'New member journey' },
   { id: 'guest', t: 'First launch', s: 'Onboarding questions → For you' },
   { id: 'onboarded', t: 'Onboarded, nothing booked', s: 'For you on Home, For you filter in Classes & Venues' },
+  { id: 'pf_series', push: ['d1', 'd3', 'd7', 'd14', 'd30'], base: 'onboarded', t: 'Pushes day 1–30', s: 'After install, until the first booking' },
   { id: 'booked', t: 'First class booked', s: 'Next up, what to expect, reschedule' },
+  { id: 'pf_h3', push: ['h3'], base: 'booked', t: '3 h before the class', s: 'Mobile push on the lock screen' },
+  { id: 'pf_h1', push: ['h1'], base: 'booked', t: '1 h before the class', s: 'Mobile push on the lock screen' },
   { id: 'after1', t: 'After the 1st class', s: 'Flame, visits this month' },
+  { id: 'pf_second', push: ['second'], base: 'after1', t: 'Next day: second visit', s: 'At the time picked in onboarding' },
   { id: 'after2', t: 'After 2 classes', s: 'Visit counter, same time next week' },
   { g: 'Member: upsell & downsell' },
   { id: 'active', t: 'Heavy user, near the limit', s: '8 of 10 check-ins → upgrade suggestion' },
   { id: 'low', t: 'Low usage', s: '1 visit this month → cheaper plan suggestion' },
+  { id: 'pf_comeback', push: ['comeback'], base: 'low', t: '10 days without a visit', s: 'Comeback push' },
   { g: 'End of subscription' },
   { id: 'renewal', t: 'Annual term ends in 4 days', s: 'Year in review, renew annual vs monthly' },
   { id: 'cancel', t: 'Wants to cancel', s: 'Reason → tailored offer → honest confirm' },
@@ -396,7 +401,7 @@ function setScenario(id) {
   if (!verOfScen(id).includes(S.ver)) { S.ver = verOfScen(id)[0]; try { localStorage.setItem('pulso.ver', S.ver); } catch {} }
   const memNow = (o = {}) => memberAcct({ start: ymd(addDays(today0(), -Math.min(15, today0().getDate() - 1))), ...o });
   (api.timers || []).splice(0).forEach(clearTimeout);
-  S.notes = []; S.chat = []; S.sup = null; S.forYou = false; S.visitedOnly = false; $('#lock')?.remove(); S.stack = []; S.sheet = null; S.tab = 'home'; S.cx = null; S.onb = null; S.onbDone = true; S.prefs = JSON.parse(JSON.stringify(PRESET));
+  S.notes = []; S.chat = []; S.sup = null; S.cabPush = null; S.forYou = false; S.visitedOnly = false; $('#lock')?.remove(); S.stack = []; S.sheet = null; S.tab = 'home'; S.cx = null; S.onb = null; S.onbDone = true; S.prefs = JSON.parse(JSON.stringify(PRESET));
   $('#fx')?.classList.remove('show'); $('#push')?.classList.remove('show');
   let me = null;
   const fresh0 = (n, o = {}) => memberAcct({ start: ymd(addDays(today0(), -n)), ...o });
@@ -426,7 +431,7 @@ function setScenario(id) {
 SHEETS.scen = () => `<header class="bar"><button class="ib" data-a="closesheet" aria-label="Close">${ui('close')}</button><h1>Demo scenarios</h1><div class="rt"></div></header><div class="pg">
   <div class="chipw">${['v1', 'v2', 'full'].filter(k => VERS[k]).map(k => `<button class="chip${S.ver === k ? ' on' : ''}" data-a="setver" data-v="${k}">${VERS[k].name} · ${VERS[k].sub}</button>`).join('')}</div>
   <p class="mut small">${curVer().d} Data is synthetic and stays on this device.</p>
-  ${curVer().scen.map(x => x.g ? `<h2 class="fh">${x.g}</h2>` : `<button class="scn" data-a="setscen" data-id="${x.id}"><span><b>${x.t}</b><small>${x.s}</small></span>${ui('chev', 18)}</button>`).join('')}
+  ${curVer().scen.map(x => x.g ? `<h2 class="fh">${x.g}</h2>` : `<button class="scn${x.push ? ' pz' : ''}" data-a="${x.push ? 'cabpush' : 'setscen'}" data-id="${x.id}"><span><b>${x.push ? '🔔 ' : ''}${x.t}</b><small>${x.s}</small></span>${ui('chev', 18)}</button>`).join('')}
   <button class="lnk c" data-a="fabhide">${S.fabOff ? 'Show' : 'Hide'} the Demo button</button></div>`;
 ACT.scen = () => openSheet({ v: 'scen' });
 ACT.setscen = e => setScenario(e.dataset.id);
@@ -574,7 +579,7 @@ function cabHTML() {
   let n = 0;
   return `<header class="cab-h"><span class="logo">${api.logo()}</span><div><b>Demo cabinet</b><small>Onboarding & Activation ideas · pick a version, then a scenario or a feature</small></div></header>
     <section class="cab-s"><h3>Version</h3>${verTabs()}</section>
-    <section class="cab-s"><h3>Member journey</h3>${groups.map(g => `<div class="cab-g"><small>${g.g}</small><div class="cab-chips">${g.items.map(x => `<button class="cab-chip${S.scenId === x.id ? ' on' : ''}" data-a="cabscen" data-id="${x.id}" title="${esc(x.s)}">${x.t}</button>`).join('')}</div></div>`).join('')}</section>
+    <section class="cab-s"><h3>Member journey</h3>${groups.map(g => `<div class="cab-g"><small>${g.g}</small><div class="cab-chips">${g.items.map(x => x.push ? `<button class="cab-chip pz${S.cabPush === x.id ? ' on' : ''}" data-a="cabpush" data-id="${x.id}" title="${esc(x.s)}">🔔 ${x.t}</button>` : `<button class="cab-chip${S.scenId === x.id && !S.cabPush ? ' on' : ''}" data-a="cabscen" data-id="${x.id}" title="${esc(x.s)}">${x.t}</button>`).join('')}</div></div>`).join('')}</section>
     <section class="cab-s"><h3>Current state</h3><dl class="cab-st">${stateRows().map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl></section>
     <section class="cab-s"><h3>Features we added <span>${FEATS.filter(f => f.id).length}</span></h3>${FEATS.map(f => f.g ? `<small class="cab-fg">${f.g}</small>` : `<button class="cab-f${S.cabFeat === f.id ? ' on' : ''}" data-a="cabfeat" data-id="${f.id}"><i>${++n}</i><span><b>${f.t}</b><small>${f.d}</small></span><em>${f.k}</em></button>`).join('')}</section>
     <footer class="cab-foot"><button class="btn ghost sm" data-a="pmview">PM view</button><button class="btn ghost sm" data-a="dreset">Reset demo</button><small>On a phone the same link opens the app full-screen; scenarios are under the DEMO tab.</small></footer>`;

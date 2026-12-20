@@ -60,8 +60,13 @@ function showLock(ids, caption) {
     <button class="lk-x" data-a="lockclose">Tap a notification to open the app · close</button></div>`);
   G.track('push_shown', { ids: ids.join(',') });
 }
-ACT.lockclose = () => $('#lock')?.remove();
-ACT.lockopen = e => { const n = LOCK[+e.dataset.i]; $('#lock')?.remove(); if (!n) return; G.track('push_opened', { title: n.title }); S.sheet = null;
+ACT.lockclose = () => { $('#lock')?.remove(); if (S.cabPush) { S.cabPush = null; render(); } };
+ACT.cabpush = e => {
+  const x = (G.VERS[S.ver] || G.VERS.full).scen.find(y => y.id === e.dataset.id); if (!x) return;
+  if (S.scenId !== x.base) { S._quiet = true; try { G.setScenario(x.base); } finally { S._quiet = false; } G.noCelebrate(); $('#fx')?.classList.remove('show'); timers().splice(0).forEach(clearTimeout); }
+  S.sheet = null; S.cabPush = x.id; render(); showLock(x.push, x.t);
+};
+ACT.lockopen = e => { const n = LOCK[+e.dataset.i]; $('#lock')?.remove(); S.cabPush = null; if (!n) return; G.track('push_opened', { title: n.title }); S.sheet = null;
   if (n.a === 'support') return ACT.support(); if (n.key && findItem(n.key)) { S.stack = []; push({ v: 'item', key: n.key }); } else { S.tab = n.tab || 'home'; S.stack = []; render(); } };
 const pushSeries = () => showLock(['d1', 'd3', 'd7', 'd14', 'd30'], 'series after install, stops once a class is booked');
 const reminders = () => showLock(['h3', 'h1'], 'reminders before the class');
@@ -201,14 +206,15 @@ function register(ver, groups) {
   for (const [g, items] of groups) { list.push({ g }); for (const x of items) { const it = { ...x, vers: [ver] }; list.push(it); G.XSCEN.push(it); G.CUSTOM[x.id] = it; } }
   return list;
 }
+const PZ = (id, base, push, t, s) => ({ id, base, push, t, s });
 const V1S = register('v1', [
-  ['App install → first booking', [c1.new, c1.home]],
-  ['First booking → first visit', [c1.booked]],
-  ['First visit → second visit', [c1.after1, c1.after2]],
+  ['App install → first booking', [c1.new, c1.home, PZ('p1_series', 'v1home', ['d1', 'd3', 'd7', 'd14', 'd30'], 'Pushes day 1–30', 'After install, until the first booking')]],
+  ['First booking → first visit', [c1.booked, PZ('p1_h3', 'v1booked', ['h3'], '3 h before the class', 'Mobile push on the lock screen'), PZ('p1_h1', 'v1booked', ['h1'], '1 h before the class', 'Mobile push on the lock screen')]],
+  ['First visit → second visit', [c1.after1, PZ('p1_second', 'v1after1', ['second'], 'Next day: second visit', 'At the time picked in onboarding'), c1.after2]],
   ['Membership management', [c1.member, c1.near, v1out, c1.cancel]],
 ]);
 const V2S = register('v2', [
-  ['Own activation', [c2.new, c2.home, c2.booked, c2.after1]],
+  ['Own activation', [c2.new, c2.home, c2.booked, PZ('p2_h3', 'v2booked', ['h3'], '3 h before the class', 'Mobile push on the lock screen'), PZ('p2_h1', 'v2booked', ['h1'], '1 h before the class', 'Mobile push on the lock screen'), c2.after1]],
   ['Own membership management', [c2.member, c2.near, v2low, v2renew, c2.cancel]],
 ]);
 
