@@ -158,7 +158,7 @@ VIEWS.profile = t => {
   }
   if (on('month') && S.me && F.attended().length) { const r = inRow(), next = r < 5 ? 5 : r < 10 ? 10 : 0;
     h = h.replace('<nav class="menu">', `<button class="flm-p" data-a="flamesheet">${F.flame(28)}<span><b>${r} in a row</b><small>${next ? `${next - r} more to a free class` : 'Free classes earned'}</small></span><span class="flm-mini">${Array.from({ length: 5 }, (_, i) => i < 4 ? `<i class="${i < (r && r % 5 === 0 ? 4 : r % 5) ? 'on' : ''}"></i>` : `<em class="${r && r % 5 === 0 ? 'on' : ''}">${ui('gift', 14)}</em>`).join('')}</span>${ui('chev', 18)}</button><nav class="menu">`); }
-  if (on('support')) h = h.replace('<nav class="menu">', `<nav class="menu"><button data-a="support">${ui('info', 20)}<span>Help & support</span><em>Live chat</em>${ui('chev', 18)}</button>`);
+  if (on('support')) h = h.replace('<nav class="menu">', `<nav class="menu"><button data-a="support">${ui('info', 20)}<span>Help & support</span><em>AI · 24/7</em>${ui('chev', 18)}</button>`);
   return h;
 };
 const prevCancel = VIEWS.cancel;
@@ -172,8 +172,8 @@ const TOPICS = [
   { id: 'plan', t: 'Pause, change or cancel my plan', a: () => 'You can do all three yourself in a minute — pick one below. If anything doesn\'t work, I\'m right here.', go: true },
   { id: 'venue', t: 'A problem at a venue', a: () => 'Sorry to hear that. Tell me what happened and at which venue — I\'ll pass it on and get back to you here today.' },
 ];
-const supMsg = m => m.from === 'me' ? `<div class="msg mine"><p>${esc(m.text)}</p></div>` : m.typing ? `<div class="msg bot"><p class="typing"><i></i><i></i><i></i></p></div>`
-  : `<div class="msg bot"><p>${esc(m.text)}</p>${m.go && member() ? `<div class="agc"><button class="chip" data-a="supgo" data-g="pause">Pause</button><button class="chip" data-a="supgo" data-g="plan">Change plan</button><button class="chip" data-a="supgo" data-g="cancel">Cancel</button></div>` : ''}</div>`;
+const supMsg = m => m.sys ? `<div class="msg-sys">${esc(m.sys)}</div>` : m.from === 'me' ? `<div class="msg mine"><p>${esc(m.text)}</p></div>` : m.typing ? `<div class="msg bot"><p class="typing"><i></i><i></i><i></i></p></div>`
+  : `<div class="msg bot">${m.who ? `<small class="msg-who">${m.who}</small>` : ''}<p>${esc(m.text)}</p>${m.go && member() ? `<div class="agc"><button class="chip" data-a="supgo" data-g="pause">Pause</button><button class="chip" data-a="supgo" data-g="plan">Change plan</button><button class="chip" data-a="supgo" data-g="cancel">Cancel</button></div>` : ''}</div>`;
 // flame: visits in a row (no week off) → free class at 5 and 10
 const inRow = () => {
   const d = F.attended().map(a => parseYmd(a.date)).sort((a, b) => a - b); if (!d.length) return 0;
@@ -195,9 +195,11 @@ SHEETS.flame = () => {
 ACT.flamesheet = () => { G.track('flame_opened'); openSheet({ v: 'flame' }); };
 SHEETS.support = () => { const m = S.sup?.msgs || [];
   return `<header class="bar"><button class="ib" data-a="closesheet" aria-label="Close">${ui('close')}</button><h1>Help & support</h1><div class="rt"></div></header>
-    <div class="pg sup"><div class="sup-h"><span class="sup-av">M</span><div><b>Marta · Pulso support</b><small><i class="live"></i>Online · replies in about 2 min · 7 days a week</small></div></div>
-    ${m.length ? '' : `<p class="mut">Hi${S.me ? ` ${esc(S.me.first)}` : ''}! What can we help with?</p>${TOPICS.map(x => `<button class="scn" data-a="suptopic" data-id="${x.id}"><span><b>${x.t}</b></span>${ui('chev', 18)}</button>`).join('')}`}
-    <div class="chat">${m.map(supMsg).join('')}</div></div>
+    <div class="pg sup">${S.sup?.human ? `<div class="sup-h"><span class="sup-av">M</span><div><b>Marta · Pulso support team</b><small><i class="live"></i>${S.sup.joined ? 'In the chat' : 'Request sent · usually replies in about 2 min'}</small></div></div>` : `<div class="sup-h"><span class="sup-av ai">${ui('spark', 18)}</span><div><b>Pulso Assistant</b><small><i class="live"></i>AI · answers instantly, 24/7</small></div></div>`}
+    <div class="msg bot"><small class="msg-who">Pulso Assistant · AI</small><p>Hi${S.me ? ` ${esc(S.me.first)}` : ''}! What can I help you with?</p></div>
+    ${m.length ? '' : `${TOPICS.map(x => `<button class="scn" data-a="suptopic" data-id="${x.id}"><span><b>${x.t}</b></span>${ui('chev', 18)}</button>`).join('')}`}
+    <div class="chat">${m.map(supMsg).join('')}</div>
+    ${S.sup?.human ? '' : `<button class="lnk sup-hum" data-a="suphuman">${ui('user', 16)} Talk to a person</button>`}</div>
     <form class="composer sup-f" id="supform"><input id="sup-in" placeholder="Write a message" autocomplete="off" enterkeyhint="send"><button type="submit" class="ib send" aria-label="Send">${ui('send', 20)}</button></form>`; };
 const supScroll = () => { const el = $('#sheet .sheet-in'); if (el) el.scrollTop = el.scrollHeight; };
 function say(text, reply) {
@@ -205,9 +207,20 @@ function say(text, reply) {
   later(() => { const i = m.findIndex(x => x.typing); if (i >= 0) m.splice(i, 1, reply()); if (S.sheet?.v === 'support') { renderSheet(); supScroll(); } }, 1100);
 }
 ACT.support = () => { S.sup = S.sup || { msgs: [] }; G.track('support_opened'); openSheet({ v: 'support' }); };
-ACT.suptopic = e => { const x = TOPICS.find(y => y.id === e.dataset.id); if (!x) return; G.track('support_topic', { topic: x.id }); say(x.t, () => ({ text: x.a(), go: x.go })); };
+const AI = 'Pulso Assistant · AI';
+const HUMAN_RE = /\b(human|person|people|operator|agent|real|someone|manager|staff)\b|человек|оператор/i;
+function toHuman(text) {
+  S.sup.human = true; S.sup.joined = false; G.track('support_handoff');
+  say(text, () => ({ who: AI, text: 'Sure — I\'ve passed this chat to our support team with everything above, so you won\'t have to repeat yourself.' }));
+  later(() => { S.sup.msgs.push({ sys: 'Request sent to a person · Marta usually replies in about 2 min' }); if (S.sheet?.v === 'support') { renderSheet(); supScroll(); } }, 1500);
+  later(() => { S.sup.joined = true; S.sup.msgs.push({ sys: 'Marta joined the chat' }, { who: 'Marta · Support team', text: `Hi${S.me ? ` ${S.me.first}` : ''}, Marta here. I've read the chat — how can I help?` }); if (S.sheet?.v === 'support') { renderSheet(); supScroll(); } }, 3600);
+}
+ACT.suphuman = () => toHuman('Connect me to a person');
+ACT.suptopic = e => { const x = TOPICS.find(y => y.id === e.dataset.id); if (!x) return; G.track('support_topic', { topic: x.id }); say(x.t, () => ({ who: AI, text: x.a(), go: x.go })); };
 ACT.supgo = e => { const g = e.dataset.g; S.sheet = null; renderSheet(); if (g === 'pause') ACT.pausesheet(); if (g === 'plan') ACT.plans(); if (g === 'cancel') ACT.cancelflow(); };
-document.addEventListener('submit', e => { if (e.target.id !== 'supform') return; e.preventDefault(); const i = $('#sup-in'), v = i.value.trim(); if (!v) return; G.track('support_message'); say(v, () => ({ text: 'Thanks, got it. I\'m looking into it now — you\'ll get the answer here and a push when it\'s done.' })); });
+document.addEventListener('submit', e => { if (e.target.id !== 'supform') return; e.preventDefault(); const i = $('#sup-in'), v = i.value.trim(); if (!v) return; G.track('support_message'); i.value = '';
+  if (!S.sup.human && HUMAN_RE.test(v)) return toHuman(v);
+  say(v, () => S.sup.human ? { who: 'Marta · Support team', text: 'Got it, thanks — I\'m checking now and will reply here. You\'ll also get a push.' } : { who: AI, text: 'Thanks — I\'m checking that now. If my answer doesn\'t help, tap “Talk to a person” and someone from our team will join.' }); });
 
 /* ================= scenarios ================= */
 const newMember = (H, o = {}) => H.memberAcct({ start: ymd(today0()), fmDone: false, app: true, ...o });
@@ -276,7 +289,7 @@ const V1F = [
   { id: 'v1flame', t: 'Tap the 🔥: visits in a row → free class', d: '5 in a row = 1 free class, 10 = one more; a week off restarts', k: '2nd visit ≤ 30d', run: () => { sc('v1member'); quiet(); S.tab = 'home'; S.stack = []; render(); ACT.flamesheet(); } },
   { id: 'v1second', t: 'Second-visit push at your time', d: 'Uses the time of day picked in onboarding', k: '2nd visit ≤ 30d', run: () => secondPush() },
   { g: 'Retention & reputation' },
-  { id: 'v1support', t: 'Customer support in the app', d: 'Live chat: check-in, no-show fee, payments, plan, venue', k: 'Retention · rating', run: () => { sc('v1member'); ACT.support(); } },
+  { id: 'v1support', t: 'Customer support in the app', d: 'AI agent answers first; “Talk to a person” hands the chat to the team', k: 'Retention · rating', run: () => { sc('v1member'); ACT.support(); } },
   { g: 'Membership management' },
   { id: 'v1btns', t: 'Manage membership: pause, change, cancel', d: 'Membership card in Profile is info only; actions are in Manage membership', k: 'Self-service', run: () => { sc('v1member'); S.stack = [{ v: 'manage' }]; render(); } },
   { id: 'v1cancel', t: 'Cancel: reason → offer → cancel', d: 'One offer that matches the reason, then an honest confirm', k: '1st-month cancels', run: () => sc('v1cancel') },
