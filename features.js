@@ -272,7 +272,7 @@ VIEWS.home = () => {
 ACT.giftgo = () => { if (!S.prefs) return ACT.prefs(); const r = recs(1)[0]; if (r) push({ v: 'item', key: r.key }); else { S.tab = 'classes'; render(); } };
 ACT.notes = () => { openSheet({ v: 'notes' }); S.notes.forEach(n => n.read = true); persist(); $('.bell .dot')?.remove(); };
 ACT.openpush = e => { $('#push').classList.remove('show'); const n = S.notes.find(x => x.id === e.dataset.id); if (n) n.read = true; persist(); if (n?.key && findItem(n.key)) { S.sheet = null; push({ v: 'item', key: n.key }); } else { S.tab = 'home'; S.stack = []; S.sheet = null; render(); } };
-ACT.celnext = () => { $('#fx').classList.remove('show'); const r = recs(1)[0]; if (r) push({ v: 'item', key: r.key }); };
+ACT.celnext = () => { $('#fx').classList.remove('show'); S.sheet = null; S.stack = []; S.tab = 'classes'; S.forYou = !!S.prefs; S.day = 0; render(); };
 ACT.celclose = () => $('#fx').classList.remove('show');
 SHEETS.notes = () => `<header class="bar"><button class="ib" data-a="closesheet" aria-label="Close">${ui('close')}</button><h1>Notifications</h1><div class="rt"></div></header><div class="pg">
   ${S.notes.length ? S.notes.map(n => `<button class="nt" data-a="openpush" data-id="${n.id}"><span class="pi">${uif('spark', 16)}</span><span><b>${esc(n.title)}</b><em>${esc(n.body)}</em><small>${new Date(n.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small></span></button>`).join('') : `<div class="empty">${A.ILL.search}<h2>No notifications yet</h2><p>We'll let you know when a class that fits your routine opens up.</p></div>`}</div>`;
