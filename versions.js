@@ -110,7 +110,9 @@ api.hook = (name, arg) => {
 /* ================= home: visits this month, "because you went", used-up upgrade ================= */
 function monthCard() {
   if (!on('month') || !S.me) return '';
-  const mv = monthVisits(); if (!mv) return '';
+  const mv = monthVisits(); if (mv !== 1) return ''; // only after the very first class; later visits show just the 🔥 counter
+  // the card is the moment right after a visit: other scenarios start with it already seen (flame only)
+  if (S._mcBase !== S.scenId) { S._mcBase = S.scenId; if (!/after1$/.test(S.scenId || '')) { S.me.mcSeen = mv; saveMe(); } }
   // shown once per new visit count; after a reload only the flame in the header stays
   if (S._mcShow !== mv) { if (S.me.mcSeen === mv) return ''; S.me.mcSeen = mv; S._mcShow = mv; saveMe(); }
   const l = left(), p = member() ? plan(S.me.plan) : null;
@@ -170,6 +172,22 @@ const TOPICS = [
 ];
 const supMsg = m => m.from === 'me' ? `<div class="msg mine"><p>${esc(m.text)}</p></div>` : m.typing ? `<div class="msg bot"><p class="typing"><i></i><i></i><i></i></p></div>`
   : `<div class="msg bot"><p>${esc(m.text)}</p>${m.go && member() ? `<div class="agc"><button class="chip" data-a="supgo" data-g="pause">Pause</button><button class="chip" data-a="supgo" data-g="plan">Change plan</button><button class="chip" data-a="supgo" data-g="cancel">Cancel</button></div>` : ''}</div>`;
+// flame: visits in a row (no week off) → free class at 5 and 10
+const inRow = () => {
+  const d = F.attended().map(a => parseYmd(a.date)).sort((a, b) => a - b); if (!d.length) return 0;
+  if ((today0() - d.at(-1)) / 864e5 > 7) return 0;
+  let n = 1; for (let i = d.length - 1; i > 0; i--) { if ((d[i] - d[i - 1]) / 864e5 > 7) break; n++; } return n;
+};
+SHEETS.flame = () => {
+  const r = inRow(), goal = r < 5 ? 5 : 10, mv = monthVisits();
+  return `<header class="bar"><button class="ib" data-a="closesheet" aria-label="Close">${ui('close')}</button><h1>Your flame</h1><div class="rt"></div></header>
+  <div class="pg flm"><div class="flm-h">${F.flame(44)}<div><b>${r} in a row</b><small>${mv} visit${mv === 1 ? '' : 's'} this month</small></div></div>
+  <div class="flm-d">${Array.from({ length: goal }, (_, i) => `<i class="${i < r ? 'on' : ''}">${i < r ? F.flame(18) : i + 1}</i>`).join('')}</div>
+  <p class="flm-t">${r >= 10 ? '<b>10 in a row — 2 free classes earned.</b> Keep going!' : r >= 5 ? `<b>Free class earned!</b> ${10 - r} more in a row for another one.` : `<b>${5 - r} more in a row → 1 free class.</b> 10 in a row → one more.`}</p>
+  <p class="mut flm-s">Visit at least once a week to keep the flame. A week off starts it again.</p>
+  <button class="btn wide" data-a="celnext">Book my next class</button></div>`;
+};
+ACT.flamesheet = () => { G.track('flame_opened'); openSheet({ v: 'flame' }); };
 SHEETS.support = () => { const m = S.sup?.msgs || [];
   return `<header class="bar"><button class="ib" data-a="closesheet" aria-label="Close">${ui('close')}</button><h1>Help & support</h1><div class="rt"></div></header>
     <div class="pg sup"><div class="sup-h"><span class="sup-av">M</span><div><b>Marta · Pulso support</b><small><i class="live"></i>Online · replies in about 2 min · 7 days a week</small></div></div>
@@ -206,7 +224,7 @@ const c1 = common('v1'), c2 = common('v2');
 c1.home.s = 'Picks on Home, push series after install';
 c1.booked.s = 'Reminders 3 h and 1 h before';
 c1.after1.s = '“You crushed it”, visits this month, feed from where you went';
-c1.after2.s = 'No popup — 2 visits this month on Home and in the 🔥 counter';
+c1.after2.s = 'Nothing pops up — just 🔥 2 at the top right';
 c1.cancel.post = () => { toProfile(); S.cx = { step: 1 }; S.stack = [{ v: 'cancel' }]; };
 c2.home.s = 'Guided first month on Home';
 c2.booked.s = 'Checklist, what to expect, reschedule';
@@ -249,6 +267,7 @@ const V1F = [
   { id: 'v1legend2', t: 'Second visit: counter goes up', d: 'No popup after visit 2; then only the flame in the header shows the count', k: '2nd visit ≤ 30d', run: () => sc('v1after2') },
   { id: 'v1because', t: 'Feed based on where you went', d: '“Because you went to …”: same studio, same activity', k: '2nd visit ≤ 30d', run: () => { sc('v1after1'); quiet(); G.flash('.bec'); } },
   { id: 'v1visited', t: '“Visited” filter and tag', d: 'In Classes & Venues: rebook places you\'ve been in one tap', k: '2nd visit ≤ 30d', run: () => { sc('v1after2'); quiet(); S.visitedOnly = true; S.tab = 'classes'; const vs = window.PULSO_VISITED(); for (let i = 0; i < 7; i++) if (classesOn(i).some(x => vs.has(x.v.id))) { S.day = i; break; } render(); G.flash('[data-a=visitedonly]'); } },
+  { id: 'v1flame', t: 'Tap the 🔥: visits in a row → free class', d: '5 in a row = 1 free class, 10 = one more; a week off restarts', k: '2nd visit ≤ 30d', run: () => { sc('v1member'); quiet(); S.tab = 'home'; S.stack = []; render(); ACT.flamesheet(); } },
   { id: 'v1second', t: 'Second-visit push at your time', d: 'Uses the time of day picked in onboarding', k: '2nd visit ≤ 30d', run: () => secondPush() },
   { g: 'Retention & reputation' },
   { id: 'v1support', t: 'Customer support in the app', d: 'Live chat: check-in, no-show fee, payments, plan, venue', k: 'Retention · rating', run: () => { sc('v1member'); ACT.support(); } },

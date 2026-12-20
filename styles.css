@@ -563,3 +563,8 @@ svg{display:block}
 .vseg{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:8px 16px 6px;padding:4px;border-radius:12px;background:var(--s1)}
 .vseg button{display:flex;align-items:center;justify-content:center;gap:6px;height:34px;border:0;border-radius:9px;background:transparent;color:var(--mut);font-weight:700;font-size:14px}
 .vseg button.on{background:var(--accent);color:#fff}
+.flm-h{display:flex;align-items:center;gap:12px;margin:6px 0 14px}.flm-h b{display:block;font-size:22px}.flm-h small{color:var(--mut)}
+.flm-d{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:14px}
+.flm-d i{display:grid;place-items:center;aspect-ratio:1;border-radius:12px;background:var(--s1);color:var(--mut);font-style:normal;font-weight:700}
+.flm-d i.on{background:#3a2412}
+.flm-t{font-size:15px;margin:0 0 6px}.flm-s{font-size:13px;margin:0 0 16px}
