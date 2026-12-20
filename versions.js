@@ -176,14 +176,29 @@ VIEWS.cancel = t => { const h = prevCancel(t); return on('support') ? h.replace(
 
 /* ================= customer support ================= */
 const TOPICS = [
+  { id: 'find', t: 'Help me find a class', a: () => 'Sure! Tell me what you feel like — e.g. “yoga tonight”, “something relaxing near me” or “HIIT tomorrow morning”. Or pick one:', find: true },
   { id: 'checkin', t: 'My check-in didn\'t work', a: () => { const l = F.attended().at(-1) || F.upcoming()[0], v = l && V(l.vid); return `Sorry about that${S.me ? `, ${S.me.first}` : ''}! ${v ? `I can see your booking at ${v.name} on ${dmy(parseYmd(l.date))}. ` : ''}I've marked the visit as checked in, so no no-show fee will apply.`; } },
   { id: 'fee', t: 'I was charged a no-show fee', a: () => 'I\'ve checked it: it\'s your first missed class, so I\'ve waived the fee. The refund shows up in 3–5 days. Tip: you can cancel for free until 1 hour before a class.' },
   { id: 'bill', t: 'A question about a payment', a: () => member() ? `Your next payment is ${eur(G.priceNow())} on ${dmy(G.renewInfo().date)} for ${S.me.plan} (${dur(S.me.dur).label.toLowerCase()}). I've sent your last invoice to your email.` : 'Happy to help — which payment is it about?' },
   { id: 'plan', t: 'Pause, change or cancel my plan', a: () => 'You can do all three yourself in a minute — pick one below. If anything doesn\'t work, I\'m right here.', go: true },
   { id: 'venue', t: 'A problem at a venue', a: () => 'Sorry to hear that. Tell me what happened and at which venue — I\'ll pass it on and get back to you here today.' },
 ];
+// the agent also finds classes: category / time-of-day / day words → up to 3 picks
+const CATW = { yoga: 'Yoga', pilates: 'Pilates', barre: 'Barre', hiit: 'HIIT', box: 'Boxing', boxing: 'Boxing', swim: 'Swimming', swimming: 'Swimming', cycl: 'Cycling', spin: 'Cycling', spa: 'Spa', sauna: 'Sauna', massage: 'Massage', dance: 'Dance', climb: 'Climbing', run: 'Running', strength: 'Strength', crossfit: 'CrossFit', gym: 'Fitness', relax: ['Yoga', 'Spa', 'Sauna', 'Massage'] };
+const FINDW = /\b(find|looking|look for|search|recommend|suggest|want|class|classes|tonight|tomorrow|morning|evening|near)\b/i;
+function findClasses(q) {
+  q = q.toLowerCase(); const cats = new Set(); Object.entries(CATW).forEach(([k, v]) => { if (q.includes(k)) [].concat(v).forEach(c => cats.add(c.toLowerCase())); });
+  const days = /tomorrow/.test(q) ? [1] : /week|weekend/.test(q) ? [0, 1, 2, 3, 4, 5, 6] : [0, 1];
+  const [t0, t1] = /morning/.test(q) ? [0, 720] : /lunch|noon/.test(q) ? [690, 870] : /evening|tonight|after work/.test(q) ? [1020, 1440] : [0, 1440];
+  const near = /near|close/.test(q), out = [];
+  for (const i of days) for (const x of classesOn(i)) { if (x.type !== 'class' || !x.left || x.booked) continue; if (cats.size && !cats.has(x.c.cat.toLowerCase())) continue; if (x.start < t0 || x.start > t1) continue; if (i === 0 && x.start < nowM()) continue; out.push(x); }
+  const km = v => { const t = distTxt(v); return t.includes('km') ? parseFloat(t.replace(',', '.')) : parseFloat(t) / 1000; };
+  if (near) out.sort((a, b) => km(a.v) - km(b.v));
+  const seen = new Set(); return out.filter(x => !seen.has(x.c.name + x.v.id) && seen.add(x.c.name + x.v.id)).slice(0, 3);
+}
+const pickRow = key => { const x = findItem(key); return x ? `<button class="sup-pick" data-a="item" data-key="${esc(key)}"><b>${esc(x.c.name)}</b><small>${esc(x.v.name)} · ${G.cap(F.dayWord(x.d))} ${toHM(x.start)} · ${distTxt(x.v)}</small>${ui('chev', 16)}</button>` : ''; };
 const supMsg = m => m.sys ? `<div class="msg-sys">${esc(m.sys)}</div>` : m.from === 'me' ? `<div class="msg mine"><p>${esc(m.text)}</p></div>` : m.typing ? `<div class="msg bot"><p class="typing"><i></i><i></i><i></i></p></div>`
-  : `<div class="msg bot">${m.who ? `<small class="msg-who">${m.who}</small>` : ''}<p>${esc(m.text)}</p>${m.go && member() ? `<div class="agc"><button class="chip" data-a="supgo" data-g="pause">Pause</button><button class="chip" data-a="supgo" data-g="plan">Change plan</button><button class="chip" data-a="supgo" data-g="cancel">Cancel</button></div>` : ''}</div>`;
+  : `<div class="msg bot">${m.who ? `<small class="msg-who">${m.who}</small>` : ''}<p>${esc(m.text)}</p>${m.picks ? `<div class="sup-picks">${m.picks.map(pickRow).join('')}</div>` : ''}${m.find ? `<div class="agc">${['Yoga tonight', 'Something relaxing', 'HIIT tomorrow morning'].map(q => `<button class="chip" data-a="supfind" data-q="${q}">${q}</button>`).join('')}</div>` : ''}${m.go && member() ? `<div class="agc"><button class="chip" data-a="supgo" data-g="pause">Pause</button><button class="chip" data-a="supgo" data-g="plan">Change plan</button><button class="chip" data-a="supgo" data-g="cancel">Cancel</button></div>` : ''}</div>`;
 // flame: visits in a row (no week off) → free class at 5 and 10
 const inRow = () => {
   const d = F.attended().map(a => parseYmd(a.date)).sort((a, b) => a - b); if (!d.length) return 0;
@@ -205,7 +220,7 @@ SHEETS.flame = () => {
 ACT.flamesheet = () => { G.track('flame_opened'); openSheet({ v: 'flame' }); };
 SHEETS.support = () => { const m = S.sup?.msgs || [];
   return `<header class="bar"><button class="ib" data-a="closesheet" aria-label="Close">${ui('close')}</button><h1>Help & support</h1><div class="rt"></div></header>
-    <div class="pg sup">${S.sup?.human ? `<div class="sup-h"><span class="sup-av">M</span><div><b>Marta · Pulso support team</b><small><i class="live"></i>${S.sup.joined ? 'In the chat' : 'Request sent · usually replies in about 2 min'}</small></div></div>` : `<div class="sup-h"><span class="sup-av ai">${ui('spark', 18)}</span><div><b>Pulso Assistant</b><small><i class="live"></i>AI · answers instantly, 24/7</small></div></div>`}
+    <div class="pg sup">${S.sup?.human ? `<div class="sup-h"><span class="sup-av">M</span><div><b>Marta · Pulso support team</b><small><i class="live"></i>${S.sup.joined ? 'In the chat' : 'Request sent · usually replies in about 2 min'}</small></div></div>` : `<div class="sup-h"><span class="sup-av ai">${ui('spark', 18)}</span><div><b>Pulso Assistant</b><small><i class="live"></i>AI · support and finding classes · 24/7</small></div></div>`}
     <div class="msg bot"><small class="msg-who">Pulso Assistant · AI</small><p>Hi${S.me ? ` ${esc(S.me.first)}` : ''}! What can I help you with?</p></div>
     ${m.length ? '' : `${TOPICS.map(x => `<button class="scn" data-a="suptopic" data-id="${x.id}"><span><b>${x.t}</b></span>${ui('chev', 18)}</button>`).join('')}`}
     <div class="chat">${m.map(supMsg).join('')}</div>
@@ -226,10 +241,13 @@ function toHuman(text) {
   later(() => { S.sup.joined = true; S.sup.msgs.push({ sys: 'Marta joined the chat' }, { who: 'Marta · Support team', text: `Hi${S.me ? ` ${S.me.first}` : ''}, Marta here. I've read the chat — how can I help?` }); if (S.sheet?.v === 'support') { renderSheet(); supScroll(); } }, 3600);
 }
 ACT.suphuman = () => toHuman('Connect me to a person');
-ACT.suptopic = e => { const x = TOPICS.find(y => y.id === e.dataset.id); if (!x) return; G.track('support_topic', { topic: x.id }); say(x.t, () => ({ who: AI, text: x.a(), go: x.go })); };
+ACT.suptopic = e => { const x = TOPICS.find(y => y.id === e.dataset.id); if (!x) return; G.track('support_topic', { topic: x.id }); say(x.t, () => ({ who: AI, text: x.a(), go: x.go, find: x.find })); };
+const findReply = q => { const r = findClasses(q); return r.length ? { who: AI, text: 'Here\'s what I found. Tap one to book:', picks: r.map(x => x.key) } : { who: AI, text: 'I couldn\'t find a free spot for that right now. Try another time or type of class — or tap “Talk to a person”.' }; };
+ACT.supfind = e => say(e.dataset.q, () => findReply(e.dataset.q));
 ACT.supgo = e => { const g = e.dataset.g; S.sheet = null; renderSheet(); if (g === 'pause') ACT.pausesheet(); if (g === 'plan') ACT.plans(); if (g === 'cancel') ACT.cancelflow(); };
 document.addEventListener('submit', e => { if (e.target.id !== 'supform') return; e.preventDefault(); const i = $('#sup-in'), v = i.value.trim(); if (!v) return; G.track('support_message'); i.value = '';
   if (!S.sup.human && HUMAN_RE.test(v)) return toHuman(v);
+  if (!S.sup.human && (FINDW.test(v) || Object.keys(CATW).some(k => v.toLowerCase().includes(k)))) return say(v, () => findReply(v));
   say(v, () => S.sup.human ? { who: 'Marta · Support team', text: 'Got it, thanks — I\'m checking now and will reply here. You\'ll also get a push.' } : { who: AI, text: 'Thanks — I\'m checking that now. If my answer doesn\'t help, tap “Talk to a person” and someone from our team will join.' }); });
 
 /* ================= scenarios ================= */
@@ -299,7 +317,7 @@ const V1F = [
   { id: 'v1flame', t: 'Tap the 🔥: visits in a row → free class', d: '5 in a row = 1 free class, 10 = one more; a week off restarts', k: '2nd visit ≤ 30d', run: () => { sc('v1member'); quiet(); S.tab = 'home'; S.stack = []; render(); ACT.flamesheet(); } },
   { id: 'v1second', t: 'Pushes day 1–30 for the second visit', d: 'Day 1, 3, 7, 14, 30 after the first class — stop once the 2nd is booked', k: '2nd visit ≤ 30d', run: () => showLock(['second', 's3', 's7', 's14', 's30'], 'only until the second class is booked') },
   { g: 'Retention & reputation' },
-  { id: 'v1support', t: 'Customer support in the app', d: 'AI agent answers first; “Talk to a person” hands the chat to the team', k: 'Retention · rating', run: () => { sc('v1member'); ACT.support(); } },
+  { id: 'v1support', t: 'Customer support in the app', d: 'AI agent answers and finds classes (“yoga tonight”); “Talk to a person” hands the chat to the team', k: 'Retention · rating', run: () => { sc('v1member'); ACT.support(); } },
   { g: 'Membership management' },
   { id: 'v1btns', t: 'Manage membership: pause, change, cancel', d: 'Membership card in Profile is info only; actions are in Manage membership', k: 'Self-service', run: () => { sc('v1member'); S.stack = [{ v: 'manage' }]; render(); } },
   { id: 'v1cancel', t: 'Cancel: reason → offer → cancel', d: 'One offer that matches the reason, then an honest confirm', k: '1st-month cancels', run: () => sc('v1cancel') },
