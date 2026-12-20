@@ -150,7 +150,7 @@ function outCard() {
 const prevHome = VIEWS.home;
 VIEWS.home = t => {
   const h = prevHome(t), block = outCard() + monthCard() + becauseHTML();
-  const anchor = '<section class="sec"><div class="sh"><h2>For you</h2>';
+  const anchor = '<section class="sec fy"><div class="sh"><h2>For you</h2>';
   return block && h.includes(anchor) ? h.replace(anchor, block + anchor) : h;
 };
 
@@ -283,7 +283,7 @@ const salt = () => { const v = V('salt'); if (v?.free?.[0]) G.toItem(`salt|${ymd
 const V1F = [
   { g: 'App install → first booking' },
   { id: 'v1onb', t: 'Onboarding questions', d: 'Interests, time of day, days, goal, level, reminders opt-in', k: 'First booking', run: () => sc('v1new') },
-  { id: 'v1fy', t: 'Offers based on the answers', d: '“For you” on Home, with the reason for each class', k: 'First booking', run: () => { sc('v1home'); G.flash('.fy'); } },
+  { id: 'v1fy', t: 'Offers based on the answers', d: '“For you” block on Home with the reason for each class + a “For you” filter chip in Classes and Venues', k: 'First booking', run: () => { sc('v1home'); G.flash('.fy'); } },
   { id: 'v1series', t: 'Pushes on day 1, 3, 7, 14 and 30', d: 'After install, until the first booking — shown on the lock screen', k: 'First booking', run: () => pushSeries() },
   { g: 'First booking → first visit' },
   { id: 'v1remind3', t: 'Push 3 hours before the class', d: 'Time, place, distance; free cancel until 1 h before', k: 'Show-up rate', run: () => showLock(['h3']) },

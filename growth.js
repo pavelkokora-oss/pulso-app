@@ -362,7 +362,7 @@ VIEWS.home = t => {
   if (fm && on('checklist')) { h = h.replace(/<section class="gift-c">[\s\S]*?<\/section>/, ''); extra.push(checklistCard(fm)); }
   if (on('habit')) extra.push(habitCard());
   const block = extra.filter(Boolean).join('');
-  const anchor = '<section class="sec"><div class="sh"><h2>For you</h2>';
+  const anchor = '<section class="sec fy"><div class="sh"><h2>For you</h2>';
   return block ? h.replace(anchor, block + anchor) : h;
 };
 
