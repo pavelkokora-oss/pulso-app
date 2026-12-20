@@ -405,7 +405,7 @@ function setScenario(id) {
   if (id === 'winback') { const r = addDays(today0(), 3); me = memberAcct({ start: ymd(addMonths(r, -4)), cancelAt: ymd(r), checkins: [visit(20, 1), visit(12, 3), visit(5, 7)] }); }
   if (me) S.accounts[me.email] = me;
   S.me = me; if (me) { me.seenAtt = me.seenAtt ?? 0; me.evAtt = id === 'after1' ? 0 : (me.checkins.length + me.bookings.length); if (id !== 'after1' && id !== 'after2') me.seenAtt = me.checkins.length; }
-  persist(); track('demo_scenario', { id });
+  persist(); track('demo_scenario', { id }); S.scenId = id; try { localStorage.setItem('pulso.scen', id); } catch {}
   if (id === 'booked') { const r = F.recs(1)[0]; if (r) ACT.book({ dataset: { key: r.key } }); }
   if (id === 'cancel') { S.tab = 'profile'; S.stack = [{ v: 'manage' }]; S.cx = { step: 1 }; S.stack.push({ v: 'cancel' }); }
   if (id === 'low') { S.tab = 'profile'; }
@@ -425,7 +425,7 @@ HOOKS.after.push(() => {
   let f = $('#demo-fab'); if (!f) { $('#app').insertAdjacentHTML('beforeend', `<button id="demo-fab" data-a="scen" aria-label="Demo scenarios">Demo</button>`); f = $('#demo-fab'); }
   f.hidden = !!S.fabOff;
 });
-const prevReset = ACT.dreset; ACT.dreset = () => { try { localStorage.removeItem(EVK); } catch {} prevReset(); };
+const prevReset = ACT.dreset; ACT.dreset = () => { try { localStorage.removeItem(EVK); localStorage.removeItem('pulso.scen'); } catch {} prevReset(); };
 const fromHash = () => { const m = location.hash.match(/demo=(\w+)/); if (m && SCEN.some(x => x.id === m[1])) { setScenario(m[1]); try { history.replaceState(null, '', location.pathname + location.search); } catch {} } };
 setTimeout(fromHash, 0); addEventListener('hashchange', fromHash);
 
@@ -497,5 +497,86 @@ function refCard() {
 }
 const prevHome2 = VIEWS.home;
 VIEWS.home = t => { const h = prevHome2(t), c = refCard(), a = '<section class="sec"><div class="sh"><h2>Trending in Barcelona</h2>'; return c ? h.replace(a, c + a) : h; };
+
+/* ================= desktop demo cabinet ================= */
+try { S.scenId = localStorage.getItem('pulso.scen') || null; } catch {}
+const DESK = matchMedia('(min-width: 1000px)');
+const sc = id => { setScenario(id); };
+const flash = (sel, block = 'center') => setTimeout(() => { const el = $(sel); if (!el) return; el.scrollIntoView({ block, behavior: 'smooth' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1800); }, 200);
+const noCelebrate = () => { if (S.me) { S.me.seenAtt = F.attended().length; saveMe(); } };
+const toItem = key => { if (key) push({ v: 'item', key }); };
+const FEATS = [
+  { g: 'Onboarding & personalization' },
+  { id: 'onb', t: 'Onboarding questionnaire', d: 'Interests, time of day, days, goal, level, reminders opt-in', k: 'Activation', run: () => sc('guest') },
+  { id: 'foryou', t: '“For you” on Home', d: 'Classes matched to the answers, with the reason shown', k: 'First booking', run: () => { sc('onboarded'); flash('.fy'); } },
+  { id: 'agent', t: 'Agent tab — text and voice', d: 'Say what you feel like, get bookable options (EN / RU)', k: 'First booking', run: () => { sc('onboarded'); S.tab = 'agent'; render(); } },
+  { g: 'First visit' },
+  { id: 'gift', t: 'First class free', d: 'Free account from any class page — no membership, no card', k: 'Sign-up → booking', run: () => { sc('onboarded'); toItem(F.recs(1)[0]?.key); flash('.act'); } },
+  { id: 'handoff', t: 'Web → app handoff', d: 'Open the app already signed in, class waiting there', k: 'App install rate', run: () => { sc('booked'); ACT.handoff(); } },
+  { id: 'fm', t: 'First-month checklist', d: '6 steps to a habit in 30 days, bonus class at the end', k: '2nd visit ≤ 30d', run: () => { sc('booked'); ACT.fmsheet(); } },
+  { id: 'push', t: 'Reminder pushes + inbox', d: 'Before the class, and nudges at the preferred time', k: '2nd visit ≤ 30d', run: () => { sc('booked'); (api.timers || []).splice(0).forEach(clearTimeout); F.nudge('reminder'); } },
+  { id: 'expect', t: '“Your first visit” card', d: 'Arrive early, how check-in works, what to bring', k: 'Show-up rate', run: () => { sc('booked'); toItem(F.upcoming()[0]?.key); flash('.exp'); } },
+  { id: 'resched', t: 'Reschedule instead of no-show', d: 'Move a booking in one tap; cancel offers other times first', k: 'Show-up rate', run: () => { sc('booked'); const b = F.upcoming()[0]; if (b) { toItem(b.key); ACT.resched({ dataset: { key: b.key } }); } } },
+  { g: 'Habit & gamification' },
+  { id: 'flame', t: 'Flame after the 1st class', d: 'Celebration, +XP, badge, bonus class unlocked', k: '2nd visit ≤ 30d', run: () => sc('after1') },
+  { id: 'habit', t: '“Same time next week?”', d: 'One-tap rebooking of the slot you just did', k: '2nd visit ≤ 30d', run: () => { sc('after2'); noCelebrate(); flash('.habit'); } },
+  { id: 'xp', t: 'Streaks, levels, badges, challenge', d: 'Weekly streak, XP levels, 8 badges, monthly challenge', k: 'Retention', run: () => { sc('active'); S.tab = 'profile'; render(); flash('.lvl', 'start'); } },
+  { id: 'convert', t: 'Trial → membership offer', d: 'Free classes done → 50% off the first month', k: 'Trial conversion', run: () => { sc('after2'); noCelebrate(); flash('.gift-c'); } },
+  { g: 'Membership: upsell & downsell' },
+  { id: 'card', t: 'Membership card + plan fit', d: 'Plan, price, usage, renewal, and whether the plan fits', k: '1st-month cancels', run: () => { sc('low'); flash('.mcard2', 'start'); } },
+  { id: 'upsell', t: 'Upsell near the limit', d: '“2 check-ins left” → upgrade that starts today', k: 'Plan-change completion', run: () => { sc('active'); flash('.fit.up'); } },
+  { id: 'limit', t: 'Upgrade from a locked venue', d: 'Venue not in your plan → upgrade and check in', k: 'Plan-change completion', run: () => { sc('active'); const v = V('salt'); if (v?.free?.[0]) toItem(`salt|${ymd(today0())}|free|${v.free[0].name}`); flash('.act'); } },
+  { id: 'downsell', t: 'Downsell to a cheaper plan', d: 'Compare plans on the venues you actually use', k: '1st-month cancels', run: () => { sc('low'); push({ v: 'planchange', to: 'Essential' }); } },
+  { id: 'pause', t: 'Pause instead of cancel', d: '1–3 months, no charges, streak kept', k: '1st-month cancels', run: () => { sc('active'); S.tab = 'profile'; S.stack = [{ v: 'manage' }]; render(); ACT.pausesheet(); } },
+  { g: 'End of subscription' },
+  { id: 'cancel', t: 'Cancel with a tailored offer', d: 'Reason → one honest offer → equal-weight confirm', k: '1st-month cancels', run: () => sc('cancel') },
+  { id: 'winback', t: 'Win-back before it ends', d: 'Cancelled member gets 40% off to stay', k: 'Churn', run: () => { sc('winback'); flash('.wb'); } },
+  { id: 'renewal', t: 'Annual renewal + year in review', d: 'Visits, favourite activity, renew annual vs monthly', k: 'Renewal rate', run: () => { sc('renewal'); flash('.renew'); } },
+  { g: 'Growth & analytics' },
+  { id: 'ref', t: 'Invite a friend', d: 'You get +1 free class when a friend joins', k: 'Referral sign-ups', run: () => sc('referral') },
+  { id: 'pm', t: 'PM view: funnel & events', d: 'Where this member is in the funnel, tracked events', k: 'All KPIs', run: () => ACT.pmview() },
+];
+const viewName = () => { const t = topView(); const n = { home: 'Home', venues: 'Venues', classes: 'Classes', agent: 'Agent', checkin: 'Check-in', profile: 'Profile', item: 'Class page', venue: 'Venue page', plans: 'Memberships', manage: 'Manage membership', planchange: 'Plan change', cancel: 'Cancel flow', planok: 'Confirmation', welcome: 'Welcome', signup: 'Sign-up', payment: 'Payment' }[S.onb ? 'onb' : t.v] || (S.onb ? 'Onboarding' : t.v); return n + (S.sheet ? ` · ${{ fm: 'first-month checklist', handoff: 'get the app', resched: 'reschedule', cancelbk: 'cancel booking', pause: 'pause', ref: 'invite friends', pm: 'PM view', notes: 'notifications', trial: 'free account', scen: 'scenarios' }[S.sheet.v] || S.sheet.v}` : ''); };
+function stateRows() {
+  const me = S.me, rows = [];
+  const scn = SCEN.find(x => x.id === S.scenId);
+  rows.push(['Scenario', scn ? scn.t : 'Custom']);
+  rows.push(['Screen', viewName()]);
+  if (!me) { rows.push(['Member', 'Guest — not signed in']); rows.push(['Preferences', S.prefs ? S.prefs.interests.map(id => F.INTERESTS.find(i => i.id === id)?.label).join(', ') : 'Not set']); return rows; }
+  const a = F.attended(), free = (!me.giftUsed ? 1 : 0) + (me.bonus || 0), xi = F.xpInfo(), fm = firstMonth();
+  rows.push(['Member', `${me.first} ${me.last || ''}`.trim()]);
+  if (member()) { const p = plan(me.plan), pr = promoOn(); rows.push(['Plan', `${p.id} · ${dur(me.dur).label} · ${eur(priceNow(), !!pr)}/mo${pr ? ` (−${pr.pct}%)` : ''}`]); rows.push(['Status', statusLine().replace(/<[^>]+>/g, '')]); rows.push(['This month', `${usage(null).total} / ${p.checkins} check-ins`]); }
+  else rows.push(['Plan', 'Free trial']);
+  rows.push(['Visits', `${a.length} total`]);
+  rows.push(['Free classes', free ? `${free} to use` : 'None']);
+  rows.push(['Streak · level', `${F.streakWeeks()} wk · ${xi.level} (${xi.xp} XP)`]);
+  if (fm) rows.push(['First month', `Day ${fm.day} · ${fm.n}/${fm.steps.length} steps`]);
+  if ((me.refs || []).length) rows.push(['Invites', `${earned()} joined · ${(me.refs || []).length - earned()} pending`]);
+  rows.push(['App', me.app ? 'Installed, signed in' : 'Web only']);
+  return rows;
+}
+function cabHTML() {
+  const groups = []; let cur = null;
+  for (const x of SCEN) { if (x.g) { cur = { g: x.g, items: [] }; groups.push(cur); } else cur.items.push(x); }
+  let n = 0;
+  return `<header class="cab-h"><span class="logo">${api.logo()}</span><div><b>Demo cabinet</b><small>Onboarding & Activation ideas · click a scenario or a feature</small></div></header>
+    <section class="cab-s"><h3>Member journey</h3>${groups.map(g => `<div class="cab-g"><small>${g.g}</small><div class="cab-chips">${g.items.map(x => `<button class="cab-chip${S.scenId === x.id ? ' on' : ''}" data-a="cabscen" data-id="${x.id}" title="${esc(x.s)}">${x.t}</button>`).join('')}</div></div>`).join('')}</section>
+    <section class="cab-s"><h3>Current state</h3><dl class="cab-st">${stateRows().map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl></section>
+    <section class="cab-s"><h3>Features we added <span>${FEATS.filter(f => f.id).length}</span></h3>${FEATS.map(f => f.g ? `<small class="cab-fg">${f.g}</small>` : `<button class="cab-f${S.cabFeat === f.id ? ' on' : ''}" data-a="cabfeat" data-id="${f.id}"><i>${++n}</i><span><b>${f.t}</b><small>${f.d}</small></span><em>${f.k}</em></button>`).join('')}</section>
+    <footer class="cab-foot"><button class="btn ghost sm" data-a="pmview">PM view</button><button class="btn ghost sm" data-a="dreset">Reset demo</button><small>On a phone the same link opens the app full-screen; scenarios are under the DEMO tab.</small></footer>`;
+}
+function renderCab() {
+  document.body.classList.toggle('desk', DESK.matches);
+  let el = $('#cab');
+  if (!DESK.matches) { if (el) el.hidden = true; return; }
+  if (!el) { document.body.insertAdjacentHTML('beforeend', '<aside id="cab" aria-label="Demo controls"></aside>'); el = $('#cab'); }
+  el.hidden = false; const st = el.scrollTop; el.innerHTML = cabHTML(); el.scrollTop = st;
+}
+ACT.cabscen = e => { S.cabFeat = null; setScenario(e.dataset.id); };
+ACT.cabfeat = e => { const f = FEATS.find(x => x.id === e.dataset.id); if (!f) return; S.cabFeat = f.id; track('demo_feature_opened', { id: f.id }); f.run(); renderCab(); };
+HOOKS.after.push(renderCab);
+DESK.addEventListener?.('change', () => render());
+document.addEventListener('click', () => setTimeout(() => { if (DESK.matches) { const el = $('#cab'); if (el) { const st = el.scrollTop; el.innerHTML = cabHTML(); el.scrollTop = st; } } }, 60));
+
 setTimeout(() => { const m = location.search.match(/[?&]ref=([A-Z]{1,6}-[A-Z0-9]{4})/i); if (m && !S.me) { S.draft.ref = m[1].toUpperCase(); toast('A friend invited you to Pulso'); } }, 300);
 };
