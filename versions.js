@@ -80,12 +80,20 @@ const prevOpen = ACT.openpush;
 ACT.openpush = e => { const n = S.notes.find(x => x.id === e.dataset.id); if (n?.a === 'support') { $('#push')?.classList.remove('show'); n.read = true; S.sheet = null; return ACT.support(); } prevOpen(e); };
 
 /* ================= celebration and welcome, per version ================= */
+function legendText(mv) {
+  const n = S.me ? esc(S.me.first) : '';
+  const T = mv <= 1 ? ['You crushed it' + (n ? ', ' + n : '') + '!', 'First class done — that\'s the hardest one. Keep your body in great shape.']
+    : mv === 2 ? ['Two for two' + (n ? ', ' + n : '') + '!', 'Second class done — this is how a habit starts. Same time next week?']
+    : mv < 5 ? [mv + ' visits this month!', 'You\'re building a real routine. Keep the streak going.']
+    : ['Unstoppable' + (n ? ', ' + n : '') + '!', mv + ' visits this month — your body thanks you.'];
+  return `<h2>${T[0]}</h2><p>${T[1]}</p>`;
+}
 function legend(first) {
   const fx = $('#fx'); if (!fx) return;
   const mv = monthVisits(), l = left();
   const conf = Array.from({ length: 36 }, (_, k) => `<i style="--x:${(hash('c' + k) % 100)}%;--d:${(hash('d' + k) % 900) / 1000 + .6}s;--c:${['#0066d3', '#83bef1', '#ffd54a', '#ff7a2e', '#ffffff'][k % 5]};--r:${hash('r' + k) % 360}deg"></i>`).join('');
   fx.innerHTML = `<div class="conf">${conf}</div><div class="cel"><div class="cel-f">${F.flame(84)}</div>
-    <h2>You crushed it${S.me ? `, ${esc(S.me.first)}` : ''}!</h2><p>${first ? 'First class done — that\'s the hardest one.' : 'Another one done.'} Keep it up and keep your body in great shape.</p>
+    ${legendText(mv)}
     <div class="cel-r"><span><b>${mv}</b><small>visit${mv === 1 ? '' : 's'} in ${monthName()}</small></span>${l != null ? `<span><b>${l}</b><small>check-ins left</small></span>` : ''}</div>
     <button class="btn wide" data-a="celnext">Book my next class</button><button class="lnk c" data-a="celclose">Later</button></div>`;
   fx.classList.add('show');
@@ -106,8 +114,9 @@ function monthCard() {
   // shown once per new visit count; after a reload only the flame in the header stays
   if (S._mcShow !== mv) { if (S.me.mcSeen === mv) return ''; S.me.mcSeen = mv; S._mcShow = mv; saveMe(); }
   const l = left(), p = member() ? plan(S.me.plan) : null;
-  return `<section class="v1m"><div class="v1m-f">${F.flame(34)}<b>${mv}</b></div><div><b>${mv} visit${mv === 1 ? '' : 's'} in ${monthName()} — you're on a roll!</b><p class="mut">${l != null ? `Keep it up: ${l} of ${p.checkins} check-ins left this month.` : 'Keep it up — your body will thank you.'}</p>${p ? `<div class="meter sm"><i style="width:${Math.min(100, (p.checkins - l) / p.checkins * 100)}%"></i></div>` : ''}</div></section>`;
+  return `<section class="v1m"><div class="v1m-f">${F.flame(34)}<b>${mv}</b></div><div><b>${mv} visit${mv === 1 ? '' : 's'} in ${monthName()} — you're on a roll!</b><p class="mut">${l != null ? `Keep it up: ${l} of ${p.checkins} check-ins left this month.` : 'Keep it up — your body will thank you.'}</p>${p ? `<div class="meter sm"><i style="width:${Math.min(100, (p.checkins - l) / p.checkins * 100)}%"></i></div>` : ''}</div><p class="demo-n">Demo · shows once after a new visit. <button class="lnk" data-a="demoreload">Refresh the page</button> — only the 🔥 counter at the top right stays.</p></section>`;
 }
+ACT.demoreload = () => location.reload();
 function becauseHTML() {
   if (!on('because') || !S.me) return '';
   const last = F.attended().at(-1); if (!last) return '';
@@ -197,7 +206,7 @@ const c1 = common('v1'), c2 = common('v2');
 c1.home.s = 'Picks on Home, push series after install';
 c1.booked.s = 'Reminders 3 h and 1 h before';
 c1.after1.s = '“You crushed it”, visits this month, feed from where you went';
-c1.after2.s = '“You crushed it” again, 2 visits this month';
+c1.after2.s = '“Two for two!”, 2 visits this month';
 c1.cancel.post = () => { toProfile(); S.cx = { step: 1 }; S.stack = [{ v: 'cancel' }]; };
 c2.home.s = 'Guided first month on Home';
 c2.booked.s = 'Checklist, what to expect, reschedule';
@@ -213,9 +222,9 @@ function register(ver, groups) {
 }
 const PZ = (id, base, push, t, s, c) => ({ id, base, push, t, s, c });
 const V1S = register('v1', [
-  ['App install → first booking', [c1.new, c1.home, PZ('p1_series', 'v1home', ['d1', 'd3', 'd7', 'd14', 'd30'], 'Pushes day 1–30', 'After install, until the first booking', 'Sent only while the member has no bookings yet. Stops as soon as the first class is booked.')]],
+  ['App install → first booking', [c1.new, c1.home, PZ('p1_series', 'v1home', ['d1', 'd3', 'd7', 'd14', 'd30'], 'Pushes day 1–30', 'After install, until the first booking', 'Sent only while the member has no bookings yet.')]],
   ['First booking → first visit', [c1.booked, PZ('p1_h3', 'v1booked', ['h3'], '3 h before the class', 'Mobile push on the lock screen', 'Sent for every booked class, 3 hours before it starts.'), PZ('p1_h1', 'v1booked', ['h1'], '1 h before the class', 'Mobile push on the lock screen', 'Sent for every booked class, 1 hour before it starts.')]],
-  ['First visit → second visit', [c1.after1, PZ('p1_second', 'v1after1', ['second'], 'Next day: second visit', 'At the time picked in onboarding', 'Sent the day after the first visit, if no second class is booked yet — at the time of day picked in onboarding.'), c1.after2]],
+  ['First visit → second visit', [c1.after1, PZ('p1_second', 'v1after1', ['second'], 'Next day: second visit', 'At the time picked in onboarding', 'Sent the day after the first visit, if nothing is booked yet.'), c1.after2]],
   ['Membership management', [c1.member, c1.near, v1out, c1.cancel]],
 ]);
 const V2S = register('v2', [
@@ -236,8 +245,8 @@ const V1F = [
   { id: 'v1remind3', t: 'Push 3 hours before the class', d: 'Time, place, distance; free cancel until 1 h before', k: 'Show-up rate', run: () => showLock(['h3']) },
   { id: 'v1remind1', t: 'Push 1 hour before the class', d: 'When to leave; check-in code is ready', k: 'Show-up rate', run: () => showLock(['h1']) },
   { g: 'First visit → second visit' },
-  { id: 'v1legend', t: '“You crushed it” + visits this month', d: 'Right after the first class; the count stays on Home', k: '2nd visit ≤ 30d', run: () => sc('v1after1') },
-  { id: 'v1legend2', t: 'Second visit: counter goes up', d: 'Same screen after visit 2; then only the flame in the header shows the count', k: '2nd visit ≤ 30d', run: () => sc('v1after2') },
+  { id: 'v1legend', t: '“You crushed it!” after the 1st visit', d: 'Right after the first class; the count stays on Home', k: '2nd visit ≤ 30d', run: () => sc('v1after1') },
+  { id: 'v1legend2', t: '“Two for two!” after the 2nd visit', d: 'Own text for visit 2; then only the flame in the header shows the count', k: '2nd visit ≤ 30d', run: () => sc('v1after2') },
   { id: 'v1because', t: 'Feed based on where you went', d: '“Because you went to …”: same studio, same activity', k: '2nd visit ≤ 30d', run: () => { sc('v1after1'); quiet(); G.flash('.bec'); } },
   { id: 'v1visited', t: '“Visited” filter and tag', d: 'In Classes & Venues: rebook places you\'ve been in one tap', k: '2nd visit ≤ 30d', run: () => { sc('v1after2'); quiet(); S.visitedOnly = true; S.tab = 'classes'; const vs = window.PULSO_VISITED(); for (let i = 0; i < 7; i++) if (classesOn(i).some(x => vs.has(x.v.id))) { S.day = i; break; } render(); G.flash('[data-a=visitedonly]'); } },
   { id: 'v1second', t: 'Second-visit push at your time', d: 'Uses the time of day picked in onboarding', k: '2nd visit ≤ 30d', run: () => secondPush() },

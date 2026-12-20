@@ -377,12 +377,12 @@ const SCEN = [
   { g: 'New member journey' },
   { id: 'guest', t: 'First launch', s: 'Onboarding questions → For you' },
   { id: 'onboarded', t: 'Onboarded, nothing booked', s: 'For you on Home, For you filter in Classes & Venues' },
-  { id: 'pf_series', push: ['d1', 'd3', 'd7', 'd14', 'd30'], base: 'onboarded', t: 'Pushes day 1–30', s: 'After install, until the first booking', c: 'Sent only while the member has no bookings yet. Stops as soon as the first class is booked.' },
+  { id: 'pf_series', push: ['d1', 'd3', 'd7', 'd14', 'd30'], base: 'onboarded', t: 'Pushes day 1–30', s: 'After install, until the first booking', c: 'Sent only while the member has no bookings yet.' },
   { id: 'booked', t: 'First class booked', s: 'Next up, what to expect, reschedule' },
   { id: 'pf_h3', push: ['h3'], base: 'booked', t: '3 h before the class', s: 'Mobile push on the lock screen', c: 'Sent for every booked class, 3 hours before it starts.' },
   { id: 'pf_h1', push: ['h1'], base: 'booked', t: '1 h before the class', s: 'Mobile push on the lock screen', c: 'Sent for every booked class, 1 hour before it starts.' },
   { id: 'after1', t: 'After the 1st class', s: 'Flame, visits this month' },
-  { id: 'pf_second', push: ['second'], base: 'after1', t: 'Next day: second visit', s: 'At the time picked in onboarding', c: 'Sent the day after the first visit, if no second class is booked yet — at the time of day picked in onboarding.' },
+  { id: 'pf_second', push: ['second'], base: 'after1', t: 'Next day: second visit', s: 'At the time picked in onboarding', c: 'Sent the day after the first visit, if nothing is booked yet.' },
   { id: 'after2', t: 'After 2 classes', s: 'Visit counter, same time next week' },
   { g: 'Member: upsell & downsell' },
   { id: 'active', t: 'Heavy user, near the limit', s: '8 of 10 check-ins → upgrade suggestion' },
@@ -574,9 +574,7 @@ const VERS = { full: { name: 'Full', sub: 'All ideas', d: 'Everything prototyped
 const curVer = () => VERS[S.ver] || VERS.full;
 const groupsOf = list => { const gs = []; let cur = null; for (const x of list) { if (x.g) { cur = { g: x.g, items: [] }; gs.push(cur); } else cur.items.push(x); } return gs; };
 const verTabs = () => `<div class="cab-ver">${['v1', 'v2', 'full'].filter(k => VERS[k]).map(k => `<button class="${S.ver === k ? 'on' : ''}" data-a="setver" data-v="${k}"><b>${VERS[k].name}</b><small>${VERS[k].sub}</small></button>`).join('')}</div><p class="cab-vd">${curVer().d}</p>`;
-const pzBox = items => { const x = items.find(y => y.push && y.id === S.cabPush); if (!x) return '';
-  const L = api.G.lastLock || [];
-  return `<div class="cab-pz"><b>🔔 ${esc(x.t)}</b><p>${esc(x.c || '')}</p>${L.length ? `<ol>${L.map((n, i) => `<li><button data-a="lockone" data-i="${i}"><em>${esc(n.when)}</em><span>${esc(n.title)}</span><small>${esc(n.body)}</small></button></li>`).join('')}</ol>` : ''}</div>`; };
+const pzBox = items => { const x = items.find(y => y.push && y.id === S.cabPush); return x && x.c ? `<div class="cab-pz">${esc(x.c)}</div>` : ''; };
 function cabHTML() {
   const vv = curVer(), groups = groupsOf(vv.scen), FEATS = vv.feats;
   let n = 0;
