@@ -35,16 +35,23 @@ function ensureBooking() {
   if (!b && S.me) { const r = F.recs(15).find(x => api.canUse(x.v).ok); if (r) { S.me.bookings.push({ key: r.key, vid: r.v.id, date: r.date, t: r.t, name: r.c.name, cat: r.c.cat }); saveMe(); render(); b = F.upcoming()[0]; } }
   return b && findItem(b.key);
 }
+const nm = () => S.me ? S.me.first : 'there';
+const lastV = () => F.attended().at(-1);
+const nextLike = (L, sameVenue) => { if (!L) return null; for (let i = 0; i < 7; i++) { const x = classesOn(i).find(y => y.type === 'class' && y.left && (sameVenue ? y.v.id === L.vid : y.c.cat === L.cat && y.v.id !== L.vid) && !y.booked); if (x) return x; } return null; };
 const PUSHES = {
-  d1: () => ({ when: 'Day 1 after install', title: `You have ${left() ?? 10} check-ins to use`, body: 'Take a look at what\'s near you and start with one class — we\'ve picked a few for you.', tab: 'home' }),
-  d3: () => ({ when: 'Day 3', title: '1,000+ activities in Barcelona are waiting', body: 'Yoga, spa, HIIT and more — already included in what you pay. See what we picked for you.', tab: 'home' }),
+  d1: () => { const rs = F.recs(2); return { when: 'Day 1 after install', title: `${nm()}, we picked classes for you`, body: rs.length ? `${rs.map(x => `${x.c.name} ${F.dayWord(x.d)} ${toHM(x.start)}`).join(' or ')} — based on your answers. ${left() ?? 10} check-ins to use.` : `${left() ?? 10} check-ins to use — start with one class.`, tab: 'home' }; },
+  d3: () => { const r = F.recs(1)[0]; return { when: 'Day 3', title: '1,000+ activities in Barcelona are waiting', body: `Already included in what you pay. Top pick for you: ${r ? `${r.c.name} at ${r.v.name}, ${distTxt(r.v)} away` : 'see Home'}.`, ...(r ? { key: r.key } : { tab: 'home' }) }; },
   d7: () => { const r = F.recs(3)[1] || F.recs(1)[0], sl = r && F.slotOf(r.start); return r && { when: 'Day 7', title: 'Your first class is one tap away', body: `${r.c.name} at ${r.v.name}, ${F.dayWord(r.d)} ${toHM(r.start)}${sl ? ` — fits your ${sl.label.toLowerCase()} routine` : ''}.`, key: r.key }; },
   d14: () => { const r = F.recs(4)[2] || F.recs(1)[0], n = left() ?? 10; return r && { when: 'Day 14', title: `${n} check-ins left${member() ? ` until ${dmy(G.renewInfo().date)}` : ' this month'}`, body: `They don't roll over. ${r.c.name} ${F.dayWord(r.d)} at ${toHM(r.start)} is ${distTxt(r.v)} away.`, key: r.key }; },
   d30: () => ({ when: 'Day 30', title: 'Need a hand getting started?', body: 'Tell us what you\'re looking for and we\'ll find it for you. Tap to chat with support.', a: on('support') ? 'support' : null, tab: 'home' }),
   h3: () => { const x = ensureBooking(); return x && { when: '3 hours before', at: x.start - 180, d: x.d, title: `${G.cap(F.dayWord(x.d))} at ${toHM(x.start)}: ${x.c.name}`, body: `${x.v.name} · ${distTxt(x.v)} away. Can't make it? ${on('resched') ? 'Reschedule or cancel' : 'Cancel'} for free until 1 hour before.`, key: x.key }; },
   h1: () => { const x = ensureBooking(); return x && { when: '1 hour before', at: x.start - 60, d: x.d, title: `In 1 hour: ${x.c.name}`, body: 'Leave in about 20 minutes. Your check-in code is ready in the app — show it at reception.', key: x.key }; },
-  second: () => { const last = F.attended().at(-1), booked = new Set(F.upcoming().map(b => b.key)), rs = F.recs(20).filter(x => !booked.has(x.key)), r = (last && rs.find(x => x.c.cat === last.cat)) || rs[0], sl = r && F.slotOf(r.start);
-    return r && { when: 'The day after the first class', title: 'Ready for round two?', body: `${r.c.name} at ${r.v.name}, ${F.dayWord(r.d)} ${toHM(r.start)}${sl ? ` — fits your ${sl.label.toLowerCase()} routine` : ''}.`, key: r.key }; },
+  second: () => { const L = lastV(), booked = new Set(F.upcoming().map(b => b.key)), rs = F.recs(20).filter(x => !booked.has(x.key)), r = nextLike(L) || (L && rs.find(x => x.c.cat === L.cat)) || rs[0], sl = r && F.slotOf(r.start);
+    return r && { when: 'Day 1 after the first class', title: `Ready for round two, ${nm()}?`, body: `${r.c.cat === L?.cat ? `More ${L.cat.toLowerCase()} like ${L.name}: ` : 'Picked for your interests: '}${r.c.name} at ${r.v.name}, ${F.dayWord(r.d)} ${toHM(r.start)}${sl ? ` — right in your ${sl.label.toLowerCase()} slot` : ''}.`, key: r.key }; },
+  s3: () => { const L = lastV(), v = L && V(L.vid), r = nextLike(L, true) || F.recs(1)[0]; return r && { when: 'Day 3 after the first class', title: v ? `${L.name} at ${v.name} again?` : 'Back for more?', body: `Next one: ${r.c.name} ${F.dayWord(r.d)} at ${toHM(r.start)}. You already know the place and the way there.`, key: r.key }; },
+  s7: () => { const L = lastV(), r = F.recs(3)[1] || F.recs(1)[0]; return r && { when: 'Day 7', title: `Keep your body in the loop, ${nm()}`, body: `A week since ${L ? L.name : 'your first class'}. ${r.c.name} at ${r.v.name} ${F.dayWord(r.d)} ${toHM(r.start)} — ${distTxt(r.v)} away, picked for you.`, key: r.key }; },
+  s14: () => { const rs = F.recs(3); return { when: 'Day 14', title: `${left() ?? 9} check-ins left — 3 picks for you`, body: rs.length ? rs.map(x => `${x.c.name} ${F.dayWord(x.d)} ${toHM(x.start)}`).join(' · ') : 'They don\'t roll over — pick something this week.', tab: 'home' }; },
+  s30: () => { const L = lastV(), r = F.recs(8).find(x => L && x.c.cat !== L.cat) || F.recs(1)[0]; return r && { when: 'Day 30', title: `${L ? L.cat : 'That'} was a good start, ${nm()}`, body: `People who like ${L ? L.cat.toLowerCase() : 'it'} also love ${r.c.cat.toLowerCase()}: ${r.c.name} ${F.dayWord(r.d)} at ${toHM(r.start)}. Or tap to ask us for ideas.`, key: r.key }; },
   comeback: () => { const r = F.recs(1)[0]; return r && { when: '10 days without a visit', title: 'We saved you a spot', body: `${r.c.name} ${F.dayWord(r.d)} at ${toHM(r.start)} · ${r.left} spots left · ${distTxt(r.v)} away.`, key: r.key }; },
 };
 let LOCK = [];
@@ -69,7 +76,7 @@ ACT.lockone = e => { const n = (G.lastLock || [])[+e.dataset.i]; if (!n) return;
 ACT.cabpush = e => {
   const x = (G.VERS[S.ver] || G.VERS.full).scen.find(y => y.id === e.dataset.id); if (!x) return;
   if (S.scenId !== x.base) { S._quiet = true; try { G.setScenario(x.base); } finally { S._quiet = false; } G.noCelebrate(); $('#fx')?.classList.remove('show'); timers().splice(0).forEach(clearTimeout); }
-  S.sheet = null; S.cabPush = x.id; render(); showLock(x.push, x.push.length > 1 ? 'sent only while nothing is booked yet' : x.t);
+  S.sheet = null; S.cabPush = x.id; render(); showLock(x.push, x.push.length > 1 ? (x.push[0] === 'second' ? 'only until the second class is booked' : 'sent only while nothing is booked yet') : x.t);
 };
 ACT.lockopen = e => { const n = LOCK[+e.dataset.i]; $('#lock')?.remove(); if (!n) return; G.track('push_opened', { title: n.title }); S.sheet = null;
   if (n.a === 'support') return ACT.support(); if (n.key && findItem(n.key)) { S.stack = []; push({ v: 'item', key: n.key }); } else { S.tab = n.tab || 'home'; S.stack = []; render(); } };
@@ -261,7 +268,7 @@ const PZ = (id, base, push, t, s, c) => ({ id, base, push, t, s, c });
 const V1S = register('v1', [
   ['App install → first booking', [c1.new, c1.home, PZ('p1_series', 'v1home', ['d1', 'd3', 'd7', 'd14', 'd30'], 'Pushes day 1–30', 'After install, until the first booking', 'Sent only while the member has no bookings yet.')]],
   ['First booking → first visit', [c1.booked, PZ('p1_h3', 'v1booked', ['h3'], '3 h before the class', 'Mobile push on the lock screen', 'Sent for every booked class, 3 hours before it starts.'), PZ('p1_h1', 'v1booked', ['h1'], '1 h before the class', 'Mobile push on the lock screen', 'Sent for every booked class, 1 hour before it starts.')]],
-  ['First visit → second visit', [c1.after1, PZ('p1_second', 'v1after1', ['second'], 'Next day: second visit', 'At the time picked in onboarding', 'Sent the day after the first visit, if nothing is booked yet.'), c1.after2]],
+  ['First visit → second visit', [c1.after1, PZ('p1_second', 'v1after1', ['second', 's3', 's7', 's14', 's30'], 'Pushes day 1–30 (second visit)', 'After the first class, until the second one is booked', 'Sent only while the second class isn\'t booked yet.'), c1.after2]],
   ['Membership management', [c1.member, c1.near, v1out, c1.cancel]],
 ]);
 const V2S = register('v2', [
@@ -288,7 +295,7 @@ const V1F = [
   { id: 'v1because', t: 'Feed based on where you went', d: '“Because you went to …”: same studio, same activity', k: '2nd visit ≤ 30d', run: () => { sc('v1after1'); quiet(); G.flash('.bec'); } },
   { id: 'v1visited', t: '“Visited” filter and tag', d: 'In Classes & Venues: rebook places you\'ve been in one tap', k: '2nd visit ≤ 30d', run: () => { sc('v1after2'); quiet(); S.visitedOnly = true; S.tab = 'classes'; const vs = window.PULSO_VISITED(); for (let i = 0; i < 7; i++) if (classesOn(i).some(x => vs.has(x.v.id))) { S.day = i; break; } render(); G.flash('[data-a=visitedonly]'); } },
   { id: 'v1flame', t: 'Tap the 🔥: visits in a row → free class', d: '5 in a row = 1 free class, 10 = one more; a week off restarts', k: '2nd visit ≤ 30d', run: () => { sc('v1member'); quiet(); S.tab = 'home'; S.stack = []; render(); ACT.flamesheet(); } },
-  { id: 'v1second', t: 'Second-visit push at your time', d: 'Uses the time of day picked in onboarding', k: '2nd visit ≤ 30d', run: () => secondPush() },
+  { id: 'v1second', t: 'Pushes day 1–30 for the second visit', d: 'Day 1, 3, 7, 14, 30 after the first class — stop once the 2nd is booked', k: '2nd visit ≤ 30d', run: () => showLock(['second', 's3', 's7', 's14', 's30'], 'only until the second class is booked') },
   { g: 'Retention & reputation' },
   { id: 'v1support', t: 'Customer support in the app', d: 'AI agent answers first; “Talk to a person” hands the chat to the team', k: 'Retention · rating', run: () => { sc('v1member'); ACT.support(); } },
   { g: 'Membership management' },
@@ -330,7 +337,7 @@ G.VERS.full.feats.splice(G.VERS.full.feats.findIndex(f => f.g === 'Habit & gamif
   { id: 'fpseries', t: 'Day 1, 3, 7, 14, 30 after install', d: 'Until the first booking: check-ins to use, 1,000+ activities, picks', k: 'First booking', run: () => pushSeries() },
   { id: 'fph3', t: '3 hours before the class', d: 'Time, place, distance; free cancel until 1 h before', k: 'Show-up rate', run: () => showLock(['h3']) },
   { id: 'fph1', t: '1 hour before the class', d: 'When to leave; check-in code is ready', k: 'Show-up rate', run: () => showLock(['h1']) },
-  { id: 'fpsecond', t: 'Second visit at your time', d: 'The day after the first class, at the time picked in onboarding', k: '2nd visit ≤ 30d', run: () => showLock(['second']) },
+  { id: 'fpsecond', t: 'Pushes day 1–30 for the second visit', d: 'Day 1, 3, 7, 14, 30 after the first class — stop once the 2nd is booked', k: '2nd visit ≤ 30d', run: () => showLock(['second', 's3', 's7', 's14', 's30'], 'only until the second class is booked') },
   { id: 'fpcomeback', t: 'Comeback after 10 days', d: 'A spot in a class that fits you', k: 'Retention', run: () => showLock(['comeback']) });
 
 if (!stored) { try { localStorage.setItem('pulso.ver', S.ver); } catch {} if (!hadHash) setTimeout(() => { S._quiet = true; G.setScenario('v1new'); S._quiet = false; }, 0); }

@@ -382,7 +382,7 @@ const SCEN = [
   { id: 'pf_h3', push: ['h3'], base: 'booked', t: '3 h before the class', s: 'Mobile push on the lock screen', c: 'Sent for every booked class, 3 hours before it starts.' },
   { id: 'pf_h1', push: ['h1'], base: 'booked', t: '1 h before the class', s: 'Mobile push on the lock screen', c: 'Sent for every booked class, 1 hour before it starts.' },
   { id: 'after1', t: 'After the 1st class', s: 'Flame, visits this month' },
-  { id: 'pf_second', push: ['second'], base: 'after1', t: 'Next day: second visit', s: 'At the time picked in onboarding', c: 'Sent the day after the first visit, if nothing is booked yet.' },
+  { id: 'pf_second', push: ['second', 's3', 's7', 's14', 's30'], base: 'after1', t: 'Pushes day 1–30 (second visit)', s: 'After the first class, until the second one is booked', c: 'Sent only while the second class isn\'t booked yet.' },
   { id: 'after2', t: 'After 2 classes', s: 'Visit counter, same time next week' },
   { g: 'Member: upsell & downsell' },
   { id: 'active', t: 'Heavy user, near the limit', s: '8 of 10 check-ins → upgrade suggestion' },
