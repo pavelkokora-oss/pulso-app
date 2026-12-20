@@ -452,7 +452,9 @@ function render() {
   scr.scrollTop = scrollPos[k] || 0;
   curKey = k;
   $('#tabs').hidden = !!S.stack.length || !!S.onb;
-  $('#tabs').innerHTML = [['home', 'home', 'Home'], ['venues', 'pin', 'Venues'], ['classes', 'classes', 'Classes'], ['agent', 'spark', 'Agent'], ['checkin', 'qr', 'Check-in'], ['profile', 'user', 'Profile']]
+  const TB = [['home', 'home', 'Home'], ['venues', 'pin', 'Venues'], ['classes', 'classes', 'Classes'], ['agent', 'spark', 'Agent'], ['checkin', 'qr', 'Check-in'], ['profile', 'user', 'Profile']].filter(x => x[0] !== 'agent' || (window.PULSO_ALLOW ? window.PULSO_ALLOW('agent') : true));
+  $('#tabs').style.gridTemplateColumns = `repeat(${TB.length},1fr)`;
+  $('#tabs').innerHTML = TB
     .map(([id, ic, l]) => `<button class="${S.tab === id ? 'on' : ''}" data-a="tab" data-tab="${id}">${uif(ic, 24)}<span>${l}</span></button>`).join('');
   renderSheet();
   afterRender();
@@ -602,6 +604,7 @@ const API = { S, D, A, VIEWS, SHEETS, ACT, RESULTS, HOOKS, esc, ui, uif, render,
   greeting, logo, cardSm, classRow, heart, giftLeft, whyTxt, eur, isFav, dayStrip, backBar, empty, useGift, returnGift };
 window.PULSO_FEATURES?.(API);
 window.PULSO_GROWTH?.(API);
+window.PULSO_VERSIONS?.(API);
 /* ---------- boot ---------- */
 const hot = window.claude?.hot;
 const snap = () => ({ tab: S.tab, stack: S.stack, sheet: S.sheet, f: S.f, tf: S.tf, q: S.q, day: S.day, tmin: S.tmin, tmax: S.tmax, venuesView: S.venuesView, dur: S.dur, plan: S.plan, draft: S.draft, favOnly: S.favOnly, schedDay: S.schedDay, onb: S.onb, chat: S.chat, MV });

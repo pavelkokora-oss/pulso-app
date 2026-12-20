@@ -1,0 +1,268 @@
+// Pulso — demo versions.
+// V1: Pavel's shortlist per funnel step (paid members, no free trial).
+// V2: strictly the two goals of the role (own activation, own membership management).
+// Full: everything prototyped (growth.js + features.js as they were).
+window.PULSO_VERSIONS = api => {
+const { S, ACT, SHEETS, VIEWS, HOOKS, esc, ui, render, renderSheet, push, toast, openSheet, saveMe, classesOn, findItem, usage, plan, dur, V, distTxt, hash, toHM, today0, ymd, parseYmd, dmy, eur, addDays, F, G } = api;
+const $ = s => document.querySelector(s);
+const timers = () => api.timers || (api.timers = []);
+const later = (fn, ms) => timers().push(setTimeout(fn, ms));
+
+/* ================= which feature is on in which version ================= */
+const ALL = ['gift', 'streak', 'agent', 'winback', 'renewal', 'upsellHome', 'fit', 'checklist', 'fmReward', 'habit', 'ref', 'expect', 'resched', 'because', 'month', 'outHome', 'upProfile', 'mgButtons', 'support', 'pushSeries', 'reminders'];
+const ALLOW = {
+  full: new Set(ALL.filter(k => !['month', 'outHome', 'upProfile', 'mgButtons'].includes(k))),
+  v1: new Set(['renewal', 'because', 'month', 'outHome', 'upProfile', 'mgButtons', 'support', 'pushSeries', 'reminders']),
+  v2: new Set(['renewal', 'fit', 'checklist', 'habit', 'expect', 'resched', 'reminders']),
+};
+const on = k => (ALLOW[S.ver] || ALLOW.full).has(k);
+window.PULSO_ALLOW = on;
+let stored = null; try { stored = localStorage.getItem('pulso.ver'); } catch {}
+const hadHash = /demo=/.test(location.hash);
+S.ver = ALLOW[stored] ? stored : 'v1';
+
+const member = () => G.member();
+const monthVisits = () => { const m = ymd(today0()).slice(0, 7); return F.attended().filter(x => x.date.slice(0, 7) === m).length; };
+const monthName = () => today0().toLocaleString('en', { month: 'long' });
+const left = () => { if (!member()) return null; return Math.max(0, plan(S.me.plan).checkins - usage(null).total); };
+
+/* ================= pushes: series after install, reminders, second visit ================= */
+function playSeries(list, label) {
+  list.filter(Boolean).forEach(([when, msg], i) => later(() => { toast(`${when}${label ? ' · ' + label : ''}`); F.sendPush(msg); }, 400 + i * 3400));
+}
+function pushSeries() {
+  const n = left() ?? 10, rs = F.recs(4), r1 = rs[1] || rs[0], r2 = rs[2] || rs[0];
+  const sl = r1 && F.slotOf(r1.start), reset = member() ? dmy(G.renewInfo().date) : null;
+  playSeries([
+    ['Day 1 after install', { title: `You have ${n} check-ins to use`, body: 'Take a look at what\'s near you and start with one class — we\'ve picked a few for you.', tab: 'home' }],
+    ['Day 3', { title: '1,000+ activities in Barcelona are waiting', body: 'Yoga, spa, HIIT and more — already included in what you pay. See what we picked for you.', tab: 'home' }],
+    r1 && ['Day 7', { title: 'Your first class is one tap away', body: `${r1.c.name} at ${r1.v.name}, ${F.dayWord(r1.d)} ${toHM(r1.start)}${sl ? ` — fits your ${sl.label.toLowerCase()} routine` : ''}.`, key: r1.key }],
+    r2 && ['Day 14', { title: `${n} check-ins left${reset ? ` until ${reset}` : ' this month'}`, body: `They don't roll over. ${r2.c.name} ${F.dayWord(r2.d)} at ${toHM(r2.start)} is ${distTxt(r2.v)} away.`, key: r2.key }],
+    ['Day 30', { title: 'Need a hand getting started?', body: 'Tell us what you\'re looking for and we\'ll find it for you. Tap to chat with support.', a: 'support' }],
+  ], 'stops once a class is booked');
+}
+function reminders() {
+  const b = F.upcoming()[0], x = b && findItem(b.key); if (!x) return toast('Book a class first');
+  playSeries([
+    ['3 hours before', { title: `${G.cap(F.dayWord(x.d))} at ${toHM(x.start)}: ${x.c.name}`, body: `${x.v.name} · ${distTxt(x.v)} away. Can't make it? ${on('resched') ? 'Reschedule or cancel' : 'Cancel'} for free until 1 hour before.`, key: x.key }],
+    ['1 hour before', { title: `In 1 hour: ${x.c.name}`, body: 'Leave in about 20 minutes. Your check-in code is ready in the app — show it at reception.', key: x.key }],
+  ]);
+}
+function secondPush() {
+  const last = F.attended().at(-1), booked = new Set(F.upcoming().map(b => b.key));
+  const rs = F.recs(20).filter(x => !booked.has(x.key)), pick = (last && rs.find(x => x.c.cat === last.cat)) || rs[0];
+  if (!pick) return;
+  const sl = F.slotOf(pick.start);
+  F.sendPush({ title: 'Ready for round two?', body: `${pick.c.name} at ${pick.v.name}, ${F.dayWord(pick.d)} ${toHM(pick.start)}${sl ? ` — fits your ${sl.label.toLowerCase()} routine` : ''}.`, key: pick.key });
+}
+const prevOpen = ACT.openpush;
+ACT.openpush = e => { const n = S.notes.find(x => x.id === e.dataset.id); if (n?.a === 'support') { $('#push')?.classList.remove('show'); n.read = true; S.sheet = null; return ACT.support(); } prevOpen(e); };
+
+/* ================= celebration and welcome, per version ================= */
+function legend(first) {
+  const fx = $('#fx'); if (!fx) return;
+  const mv = monthVisits(), l = left();
+  const conf = Array.from({ length: 36 }, (_, k) => `<i style="--x:${(hash('c' + k) % 100)}%;--d:${(hash('d' + k) % 900) / 1000 + .6}s;--c:${['#0066d3', '#83bef1', '#ffd54a', '#ff7a2e', '#ffffff'][k % 5]};--r:${hash('r' + k) % 360}deg"></i>`).join('');
+  fx.innerHTML = `<div class="conf">${conf}</div><div class="cel"><div class="cel-f">${F.flame(84)}</div>
+    <h2>You crushed it${S.me ? `, ${esc(S.me.first)}` : ''}!</h2><p>${first ? 'First class done — that\'s the hardest one.' : 'Another one done.'} Keep it up and keep your body in great shape.</p>
+    <div class="cel-r"><span><b>${mv}</b><small>visit${mv === 1 ? '' : 's'} in ${monthName()}</small></span>${l != null ? `<span><b>${l}</b><small>check-ins left</small></span>` : ''}</div>
+    <button class="btn wide" data-a="celnext">Book my next class</button><button class="lnk c" data-a="celclose">Later</button></div>`;
+  fx.classList.add('show');
+  later(secondPush, 4500);
+}
+api.hook = (name, arg) => {
+  if (S.ver === 'full') return false;
+  if (name === 'celebrate') {
+    if (arg && S.me) { S.me.bonus = Math.max(0, (S.me.bonus || 0) - 1); saveMe(); render(); }
+    if (S.ver === 'v1') legend(arg); else toast('First visit done ✓');
+    return true;
+  }
+  if (name === 'welcome') {
+    const r = F.recs(1)[0], p = member() ? plan(S.me.plan) : null;
+    F.sendPush({ title: 'Your picks are ready', body: `${p ? `${p.checkins} check-ins a month are included in your ${p.id} plan. ` : ''}${r ? `First up: ${r.c.name} at ${r.v.name}, ${F.dayWord(r.d)} ${toHM(r.start)}.` : ''}`, ...(r ? { key: r.key } : { tab: 'home' }) });
+    return true;
+  }
+  return false;
+};
+
+/* ================= home: visits this month, "because you went", used-up upgrade ================= */
+function monthCard() {
+  if (!on('month') || !S.me) return '';
+  const mv = monthVisits(); if (!mv) return '';
+  const l = left(), p = member() ? plan(S.me.plan) : null;
+  return `<section class="v1m"><div class="v1m-f">${F.flame(34)}<b>${mv}</b></div><div><b>${mv} visit${mv === 1 ? '' : 's'} in ${monthName()} — you're on a roll!</b><p class="mut">${l != null ? `Keep it up: ${l} of ${p.checkins} check-ins left this month.` : 'Keep it up — your body will thank you.'}</p>${p ? `<div class="meter sm"><i style="width:${Math.min(100, (p.checkins - l) / p.checkins * 100)}%"></i></div>` : ''}</div></section>`;
+}
+function becauseHTML() {
+  if (!on('because') || !S.me) return '';
+  const last = F.attended().at(-1); if (!last) return '';
+  const v = V(last.vid), now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes();
+  const seen = new Set(F.upcoming().map(b => b.key)), same = [], like = [];
+  for (let i = 0; i < 7; i++) for (const y of classesOn(i)) {
+    if ((i === 0 && y.start <= nowMin) || seen.has(y.key) || !y.left) continue;
+    if (y.v.id === last.vid) { same.push({ ...y, why: [`At ${y.v.name} again`] }); seen.add(y.key); }
+    else if (y.c.cat === last.cat) { like.push({ ...y, why: [`Like ${last.name}`] }); seen.add(y.key); }
+  }
+  const out = [...same.slice(0, 3), ...like].slice(0, 8);
+  if (!out.length) return '';
+  return `<section class="sec bec"><div class="sh"><h2>Because you went to ${esc(v?.name || last.name)}</h2></div><div class="hs scroll">${out.map(F.fyCard).join('')}</div></section>`;
+}
+function outCard() {
+  if (!on('outHome') || !member() || S.me.cancelAt) return '';
+  const p = plan(S.me.plan), u = usage(null).total, hi = G.nextPlan(p.id);
+  if (u < p.checkins || !hi) return '';
+  return `<section class="fit up home out-c"><div class="fit-i">${ui('bolt', 22)}</div><div><b>You've used all ${p.checkins} check-ins this month</b><p>Don't hold back: ${hi.id} gives you ${hi.checkins} check-ins${hi.plus ? ` + ${hi.plus} Plus visits` : ''} for +${eur(hi.price[S.me.dur] - p.price[S.me.dur])}/month, starting today. Or wait until ${dmy(G.renewInfo().date)}, when yours reset.</p><button class="btn sm" data-a="planto" data-p="${hi.id}" data-src="used_up">Upgrade to ${hi.id}</button></div></section>`;
+}
+const prevHome = VIEWS.home;
+VIEWS.home = t => {
+  const h = prevHome(t), block = outCard() + monthCard() + becauseHTML();
+  const anchor = '<section class="sec"><div class="sh"><h2>For you</h2>';
+  return block && h.includes(anchor) ? h.replace(anchor, block + anchor) : h;
+};
+
+/* ================= profile: pause / change / cancel, upgrade when running out, support ================= */
+const prevProfile = VIEWS.profile;
+VIEWS.profile = t => {
+  let h = prevProfile(t);
+  if (member()) {
+    const me = S.me;
+    if (on('mgButtons')) {
+      const btns = me.cancelAt ? `<div class="mg3"><button class="btn sm" data-a="undocancel">Keep my membership</button></div>`
+        : `<div class="mg3">${me.pause ? `<button class="btn ghost sm" data-a="resume">${ui('clock', 16)} End pause</button>` : `<button class="btn ghost sm" data-a="pausesheet">${ui('clock', 16)} Pause</button>`}<button class="btn ghost sm" data-a="plans">${ui('tag', 16)} Change plan</button><button class="btn ghost sm" data-a="cancelflow">${ui('close', 16)} Cancel subscription</button></div>`;
+      h = h.replace(/(<section class="mcard2">[\s\S]*?)<button class="btn ghost sm" data-a="manage">Manage membership<\/button>(<\/section>)/, `$1${btns}$2`);
+    }
+    if (on('upProfile') && G.fit().kind === 'up') h = h.replace(/(<section class="mcard2">[\s\S]*?<\/section>)/, `$1${G.fitCard()}`);
+  }
+  if (on('support')) h = h.replace('<nav class="menu">', `<nav class="menu"><button data-a="support">${ui('info', 20)}<span>Help & support</span><em>Live chat</em>${ui('chev', 18)}</button>`);
+  return h;
+};
+const prevCancel = VIEWS.cancel;
+VIEWS.cancel = t => { const h = prevCancel(t); return on('support') ? h.replace('<button class="lnk c" data-a="cxkeep">Keep my membership</button></footer>', '<button class="lnk c" data-a="cxkeep">Keep my membership</button><button class="lnk c" data-a="support">Something went wrong? Chat with support</button></footer>') : h; };
+
+/* ================= customer support ================= */
+const TOPICS = [
+  { id: 'checkin', t: 'My check-in didn\'t work', a: () => { const l = F.attended().at(-1) || F.upcoming()[0], v = l && V(l.vid); return `Sorry about that${S.me ? `, ${S.me.first}` : ''}! ${v ? `I can see your booking at ${v.name} on ${dmy(parseYmd(l.date))}. ` : ''}I've marked the visit as checked in, so no no-show fee will apply.`; } },
+  { id: 'fee', t: 'I was charged a no-show fee', a: () => 'I\'ve checked it: it\'s your first missed class, so I\'ve waived the fee. The refund shows up in 3–5 days. Tip: you can cancel for free until 1 hour before a class.' },
+  { id: 'bill', t: 'A question about a payment', a: () => member() ? `Your next payment is ${eur(G.priceNow())} on ${dmy(G.renewInfo().date)} for ${S.me.plan} (${dur(S.me.dur).label.toLowerCase()}). I've sent your last invoice to your email.` : 'Happy to help — which payment is it about?' },
+  { id: 'plan', t: 'Pause, change or cancel my plan', a: () => 'You can do all three yourself in a minute — pick one below. If anything doesn\'t work, I\'m right here.', go: true },
+  { id: 'venue', t: 'A problem at a venue', a: () => 'Sorry to hear that. Tell me what happened and at which venue — I\'ll pass it on and get back to you here today.' },
+];
+const supMsg = m => m.from === 'me' ? `<div class="msg mine"><p>${esc(m.text)}</p></div>` : m.typing ? `<div class="msg bot"><p class="typing"><i></i><i></i><i></i></p></div>`
+  : `<div class="msg bot"><p>${esc(m.text)}</p>${m.go && member() ? `<div class="agc"><button class="chip" data-a="supgo" data-g="pause">Pause</button><button class="chip" data-a="supgo" data-g="plan">Change plan</button><button class="chip" data-a="supgo" data-g="cancel">Cancel</button></div>` : ''}</div>`;
+SHEETS.support = () => { const m = S.sup?.msgs || [];
+  return `<header class="bar"><button class="ib" data-a="closesheet" aria-label="Close">${ui('close')}</button><h1>Help & support</h1><div class="rt"></div></header>
+    <div class="pg sup"><div class="sup-h"><span class="sup-av">M</span><div><b>Marta · Pulso support</b><small><i class="live"></i>Online · replies in about 2 min · 7 days a week</small></div></div>
+    ${m.length ? '' : `<p class="mut">Hi${S.me ? ` ${esc(S.me.first)}` : ''}! What can we help with?</p>${TOPICS.map(x => `<button class="scn" data-a="suptopic" data-id="${x.id}"><span><b>${x.t}</b></span>${ui('chev', 18)}</button>`).join('')}`}
+    <div class="chat">${m.map(supMsg).join('')}</div></div>
+    <form class="composer sup-f" id="supform"><input id="sup-in" placeholder="Write a message" autocomplete="off" enterkeyhint="send"><button type="submit" class="ib send" aria-label="Send">${ui('send', 20)}</button></form>`; };
+const supScroll = () => { const el = $('#sheet .sheet-in'); if (el) el.scrollTop = el.scrollHeight; };
+function say(text, reply) {
+  const m = S.sup.msgs; m.push({ from: 'me', text }, { typing: true }); renderSheet(); supScroll();
+  later(() => { const i = m.findIndex(x => x.typing); if (i >= 0) m.splice(i, 1, reply()); if (S.sheet?.v === 'support') { renderSheet(); supScroll(); } }, 1100);
+}
+ACT.support = () => { S.sup = S.sup || { msgs: [] }; G.track('support_opened'); openSheet({ v: 'support' }); };
+ACT.suptopic = e => { const x = TOPICS.find(y => y.id === e.dataset.id); if (!x) return; G.track('support_topic', { topic: x.id }); say(x.t, () => ({ text: x.a(), go: x.go })); };
+ACT.supgo = e => { const g = e.dataset.g; S.sheet = null; renderSheet(); if (g === 'pause') ACT.pausesheet(); if (g === 'plan') ACT.plans(); if (g === 'cancel') ACT.cancelflow(); };
+document.addEventListener('submit', e => { if (e.target.id !== 'supform') return; e.preventDefault(); const i = $('#sup-in'), v = i.value.trim(); if (!v) return; G.track('support_message'); say(v, () => ({ text: 'Thanks, got it. I\'m looking into it now — you\'ll get the answer here and a push when it\'s done.' })); });
+
+/* ================= scenarios ================= */
+const newMember = (H, o = {}) => H.memberAcct({ start: ymd(today0()), fmDone: false, app: true, ...o });
+const ago = n => ymd(addDays(today0(), -n));
+const bookFirst = () => { const r = F.recs(15).find(x => x.type !== 'free' && api.canUse(x.v).ok); if (r) ACT.book({ dataset: { key: r.key } }); };
+const toProfile = () => { S.tab = 'profile'; };
+const S1 = (id, t, s, o) => ({ id, t, s, ...o });
+const common = p => ({
+  web: S1(p + 'web', 'Signed up on the web', 'Welcome screen → open the app signed in', { me: H => newMember(H, { app: false }), post: () => { S.stack = [{ v: 'welcome' }]; } }),
+  new: S1(p + 'new', 'App opened for the first time', 'Onboarding questions → picks', { me: H => newMember(H), pre: () => { S.prefs = null; S.onbDone = false; S.onb = { step: 0 }; } }),
+  home: S1(p + 'home', 'Onboarded, nothing booked', 'Picks on Home', { me: H => newMember(H, { start: ago(1) }) }),
+  booked: S1(p + 'booked', 'First class booked', 'Next up, reminders', { me: H => newMember(H, { start: ago(1) }), post: bookFirst }),
+  after1: S1(p + 'after1', 'After the 1st class', 'Second visit', { me: H => newMember(H, { start: ago(3), checkins: [H.visit(1, 2)] }), fresh: true }),
+  member: S1(p + 'member', 'Member, mid-month', '5 of 10 check-ins used', { me: H => H.memNow({ checkins: H.thisMonthVisits(5) }), post: toProfile }),
+  near: S1(p + 'near', 'Check-ins running out', '8 of 10 used', { me: H => H.memNow({ checkins: H.thisMonthVisits(8) }), post: toProfile }),
+  cancel: S1(p + 'cancel', 'Wants to cancel', 'Reason → offer → confirm', { me: H => H.memNow({ checkins: H.thisMonthVisits(3) }) }),
+});
+const c1 = common('v1'), c2 = common('v2');
+c1.home.s = 'Picks on Home, push series after install';
+c1.booked.s = 'Reminders 3 h and 1 h before';
+c1.after1.s = '“You crushed it”, visits this month, feed from where you went';
+c1.cancel.post = () => { toProfile(); S.cx = { step: 1 }; S.stack = [{ v: 'cancel' }]; };
+c2.home.s = 'Guided first month on Home';
+c2.booked.s = 'Checklist, what to expect, reschedule';
+c2.after1.s = 'Checklist step 5, “same time next week?”';
+c2.cancel.post = () => { toProfile(); S.cx = { step: 1 }; S.stack = [{ v: 'manage' }, { v: 'cancel' }]; };
+const v1out = S1('v1out', 'Check-ins used up', '10 of 10 → upgrade on Home', { me: H => H.memNow({ checkins: H.thisMonthVisits(10) }) });
+const v2low = S1('v2low', 'Low usage', '1 visit this month — cheaper plan fits', { me: H => H.memberAcct({ start: ago(75), checkins: [H.visit(40, 3), H.visit(33, 4), H.visit(25, 6), ...H.thisMonthVisits(1)] }), post: toProfile });
+const v2renew = S1('v2renew', 'Annual term ends in 15 days', 'Notice, renew yearly / monthly / stop', { me: H => H.memberAcct({ dur: 'annual', start: ymd(addDays(H.addMonths(today0(), -12), 15)), checkins: Array.from({ length: 80 }, (_, i) => H.visit(2 + Math.round(i * 4.2), i)) }) });
+function register(ver, groups) {
+  const list = [];
+  for (const [g, items] of groups) { list.push({ g }); for (const x of items) { const it = { ...x, vers: [ver] }; list.push(it); G.XSCEN.push(it); G.CUSTOM[x.id] = it; } }
+  return list;
+}
+const V1S = register('v1', [
+  ['Sign-up → app install', [c1.web]],
+  ['App install → first booking', [c1.new, c1.home]],
+  ['First booking → first visit', [c1.booked]],
+  ['First visit → second visit', [c1.after1]],
+  ['Membership management', [c1.member, c1.near, v1out, c1.cancel]],
+]);
+const V2S = register('v2', [
+  ['Own activation', [c2.web, c2.new, c2.home, c2.booked, c2.after1]],
+  ['Own membership management', [c2.member, c2.near, v2low, v2renew, c2.cancel]],
+]);
+
+/* ================= feature lists for the cabinet ================= */
+const sc = id => G.setScenario(id);
+const quiet = () => { G.noCelebrate(); $('#fx')?.classList.remove('show'); timers().splice(0).forEach(clearTimeout); };
+const salt = () => { const v = V('salt'); if (v?.free?.[0]) G.toItem(`salt|${ymd(today0())}|free|${v.free[0].name}`); };
+const V1F = [
+  { g: 'Sign-up → app install' },
+  { id: 'v1handoff', t: 'Web → app handoff', d: 'Right after paying on the web: open the app already signed in', k: 'App install rate', run: () => sc('v1web') },
+  { g: 'App install → first booking' },
+  { id: 'v1onb', t: 'Onboarding questions', d: 'Interests, time of day, days, goal, level, reminders opt-in', k: 'First booking', run: () => sc('v1new') },
+  { id: 'v1fy', t: 'Offers based on the answers', d: '“For you” on Home, with the reason for each class', k: 'First booking', run: () => { sc('v1home'); G.flash('.fy'); } },
+  { id: 'v1series', t: 'Pushes on day 1, 3, 7, 14 and 30', d: 'After install, until the first booking — plays the whole series', k: 'First booking', run: () => { sc('v1home'); pushSeries(); } },
+  { g: 'First booking → first visit' },
+  { id: 'v1remind', t: 'Reminders 3 h and 1 h before', d: 'Time, place, distance; check-in code ready', k: 'Show-up rate', run: () => { sc('v1booked'); reminders(); } },
+  { g: 'First visit → second visit' },
+  { id: 'v1legend', t: '“You crushed it” + visits this month', d: 'Right after the first class; the count stays on Home', k: '2nd visit ≤ 30d', run: () => sc('v1after1') },
+  { id: 'v1because', t: 'Feed based on where you went', d: '“Because you went to …”: same studio, same activity', k: '2nd visit ≤ 30d', run: () => { sc('v1after1'); quiet(); G.flash('.bec'); } },
+  { id: 'v1second', t: 'Second-visit push at your time', d: 'Uses the time of day picked in onboarding', k: '2nd visit ≤ 30d', run: () => { sc('v1after1'); quiet(); secondPush(); } },
+  { g: 'Retention & reputation' },
+  { id: 'v1support', t: 'Customer support in the app', d: 'Live chat: check-in, no-show fee, payments, plan, venue', k: 'Retention · rating', run: () => { sc('v1member'); ACT.support(); } },
+  { g: 'Membership management' },
+  { id: 'v1btns', t: 'Pause · Change plan · Cancel in Profile', d: 'All three visible by default, no digging', k: 'Self-service', run: () => { sc('v1member'); G.flash('.mg3'); } },
+  { id: 'v1cancel', t: 'Cancel: reason → offer → cancel', d: 'One offer that matches the reason, then an honest confirm', k: '1st-month cancels', run: () => sc('v1cancel') },
+  { id: 'v1down', t: 'Downgrade only when asked', d: 'When you pick a cheaper plan, or say you use it too little', k: '1st-month cancels', run: () => { sc('v1cancel'); S.cx = { step: 2, reason: 'usage' }; render(); } },
+  { id: 'v1near', t: 'Running out → upgrade in Profile', d: '8 of 10 check-ins used', k: 'Plan-change completion', run: () => { sc('v1near'); G.flash('.fit.up'); } },
+  { id: 'v1out', t: 'Used up → upgrade on Home', d: '“Don\'t hold back” when check-ins hit zero', k: 'Plan-change completion', run: () => { sc('v1out'); G.flash('.out-c'); } },
+  { g: 'Analytics' },
+  { id: 'v1pm', t: 'PM view: funnel & events', d: 'Where this member is in the funnel, tracked events', k: 'All KPIs', run: () => ACT.pmview() },
+];
+const V2F = [
+  { g: 'Own activation' },
+  { id: 'v2handoff', t: 'Sign-up → app install', d: 'Welcome screen opens the app already signed in', k: 'App install rate', run: () => sc('v2web') },
+  { id: 'v2onb', t: 'Onboarding in the app', d: 'Interests and schedule, asked once', k: 'First booking', run: () => sc('v2new') },
+  { id: 'v2fy', t: 'First booking from picks', d: 'Classes that match the answers, bookable from Home', k: 'First booking', run: () => { sc('v2home'); G.flash('.fy'); } },
+  { id: 'v2guide', t: 'Guided first month in the app', d: 'Checklist on Home instead of CRM emails: app, booking, visit, 2nd visit, new activity', k: '2nd visit ≤ 30d', run: () => { sc('v2home'); G.flash('.fm'); } },
+  { id: 'v2guide2', t: 'First-month steps', d: 'Each step opens the right screen', k: '2nd visit ≤ 30d', run: () => { sc('v2booked'); ACT.fmsheet(); } },
+  { id: 'v2remind', t: 'Reminders in the app', d: '3 h and 1 h before the first class', k: 'Show-up rate', run: () => { sc('v2booked'); reminders(); } },
+  { id: 'v2expect', t: '“Your first visit” card', d: 'Arrive early, how check-in works, what to bring', k: 'Show-up rate', run: () => { sc('v2booked'); G.toItem(F.upcoming()[0]?.key); G.flash('.exp'); } },
+  { id: 'v2resched', t: 'Reschedule instead of no-show', d: 'Move a booking in one tap', k: 'Show-up rate', run: () => { sc('v2booked'); const b = F.upcoming()[0]; if (b) { G.toItem(b.key); ACT.resched({ dataset: { key: b.key } }); } } },
+  { id: 'v2habit', t: 'Second visit: “same time next week?”', d: 'One-tap rebooking of the slot you just did', k: '2nd visit ≤ 30d', run: () => { sc('v2after1'); quiet(); G.flash('.habit'); } },
+  { g: 'Own membership management' },
+  { id: 'v2card', t: 'Membership card in Profile', d: 'Plan, price, usage, next payment, and whether the plan fits', k: '1st-month cancels', run: () => { sc('v2member'); G.flash('.mcard2', 'start'); } },
+  { id: 'v2manage', t: 'Manage membership: one place', d: 'Change plan, pause, cancel — with undo', k: 'Self-service', run: () => { sc('v2member'); S.stack = [{ v: 'manage' }]; render(); } },
+  { id: 'v2up', t: 'Upgrade: starts today, prorated', d: 'Compared on the venues you actually use', k: 'Plan-change completion', run: () => { sc('v2near'); push({ v: 'planchange', to: 'Premium' }); } },
+  { id: 'v2limit', t: 'Upgrade from a locked venue', d: 'Venue not in your plan → upgrade and check in', k: 'Plan-change completion', run: () => { sc('v2near'); salt(); G.flash('.act'); } },
+  { id: 'v2down', t: 'Downgrade: from the next renewal', d: 'No charge today, can be undone', k: '1st-month cancels', run: () => { sc('v2low'); push({ v: 'planchange', to: 'Essential' }); } },
+  { id: 'v2pause', t: 'Pause: 1–3 months', d: 'No charges while paused, ends early any time', k: '1st-month cancels', run: () => { sc('v2member'); S.stack = [{ v: 'manage' }]; render(); ACT.pausesheet(); } },
+  { id: 'v2renew', t: 'Renewal: notice 15 days ahead', d: 'Renew yearly, continue monthly, or don\'t renew', k: 'Renewal rate', run: () => { sc('v2renew'); G.flash('.renew'); } },
+  { id: 'v2cancel', t: 'Cancel: the right alternative first', d: 'Reason → pause or other plan → equal-weight confirm, undo', k: '1st-month cancels', run: () => sc('v2cancel') },
+  { g: 'Analytics' },
+  { id: 'v2pm', t: 'PM view: funnel & events', d: 'Where this member is in the funnel, tracked events', k: 'All KPIs', run: () => ACT.pmview() },
+];
+G.VERS.v1 = { name: 'V1', sub: 'Funnel shortlist', d: 'One fix per funnel step: sign-up → app → first booking → first visit → second visit, plus support and self-service membership. Paid members, no free trial.', scen: V1S, feats: V1F, start: 'v1home' };
+G.VERS.v2 = { name: 'V2', sub: 'Role brief', d: 'Only what the role asks for: own activation with a guided first month in the app, and own membership management — clear, self-service, no dark patterns.', scen: V2S, feats: V2F, start: 'v2home' };
+G.VERS.full.start = 'onboarded';
+
+if (!stored) { try { localStorage.setItem('pulso.ver', S.ver); } catch {} if (!hadHash) setTimeout(() => { S._quiet = true; G.setScenario('v1new'); S._quiet = false; }, 0); }
+};

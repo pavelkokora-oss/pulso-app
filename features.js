@@ -1,5 +1,6 @@
 // Pulso — product ideas layer: onboarding, For you, first-class gift, streaks, pushes, agent, gamification.
 window.PULSO_FEATURES = api => {
+const on = k => (window.PULSO_ALLOW ? window.PULSO_ALLOW(k) : true);
 const { S, D, A, VIEWS, SHEETS, ACT, HOOKS, esc, ui, uif, render, renderSheet, push, toast, openSheet, persist, saveMe,
   classesOn, freeOn, findItem, canUse, plan, V, distM, distTxt, stars, hash, toHM, toMin, nowMin, longDate, addDays, today0,
   ymd, parseYmd, thisMonth, greeting, logo, cardSm, giftLeft, whyTxt } = api;
@@ -147,6 +148,7 @@ function checkProgress() {
   saveMe(); render(); celebrate(first);
 }
 function celebrate(first) {
+  if (api.hook?.('celebrate', first)) return;
   const i = xpInfo(), fx = $('#fx'); if (!fx) return;
   const conf = Array.from({ length: 36 }, (_, k) => `<i style="--x:${(hash('c' + k) % 100)}%;--d:${(hash('d' + k) % 900) / 1000 + .6}s;--c:${['#0066d3', '#83bef1', '#ffd54a', '#ff7a2e', '#ffffff'][k % 5]};--r:${hash('r' + k) % 360}deg"></i>`).join('');
   const newB = BADGES.filter(b => b.test(i)).slice(-1)[0];
@@ -170,7 +172,7 @@ VIEWS.onb = () => {
   let body = '';
   if (st === 'welcome') return `<div class="onb wel"><div class="wel-art">${welcomeArt()}</div><div class="wel-b"><span class="logo">${logo()}</span>
       <h1 class="onb-t">Let's find your thing</h1><p class="onb-s">Answer 6 quick questions. We'll recommend classes that fit your interests and your schedule.</p>
-      <div class="wel-gift">${ui('gift', 22)}<span><b>Your first class is on us</b>Go once and get a bonus class on top.</span></div></div>
+      ${on('gift') ? `<div class="wel-gift">${ui('gift', 22)}<span><b>Your first class is on us</b>Go once and get a bonus class on top.</span></div>` : ''}</div>
       <footer class="onb-f"><button class="btn wide" data-a="onbnext">Get started</button><button class="lnk c" data-a="onbskip">Skip for now</button></footer></div>`;
   if (st === 'interests') body = q('What are you into?', 'Pick as many as you like.') + `<div class="otg">${INTERESTS.map(i => tile('interests', i, d.interests.includes(i.id))).join('')}</div>` + next(d.interests.length > 0);
   if (st === 'time') body = q('When do you like to work out?', 'We\'ll show classes at these times first.') + `<div class="otl">${SLOTS.map(s => tile('slots', s, d.slots.includes(s.id))).join('')}</div>` + next(d.slots.length > 0);
@@ -201,7 +203,7 @@ function finishOnb(skip) {
   if (!skip) S.prefs = S.onb.d;
   S.onbDone = true; S.onb = null; S.tab = 'home'; S.stack = []; persist(); render();
   if (edit) return toast(skip ? 'No changes' : 'Preferences saved');
-  if (!skip) later(() => nudge('welcome'), 1800);
+  if (!skip) later(() => { if (!api.hook?.('welcome')) nudge('welcome'); }, 1800);
 }
 Object.assign(ACT, {
   onbnext: () => { S.onb.step = Math.min(STEPS.length - 1, S.onb.step + 1); render(); },
@@ -253,9 +255,9 @@ VIEWS.home = () => {
   const tr = D.venues.filter(v => v.trending).sort((a, b) => distM(a) - distM(b));
   const unread = S.notes.some(n => !n.read), att = attended().length;
   const fy = S.prefs ? recs(8) : [];
-  return `<header class="top"><h1>${greeting()}${S.me ? `, ${esc(S.me.first)}` : ''}</h1><div class="hdr-r">${att ? `<button class="flame-chip" data-a="tab" data-tab="profile" aria-label="Streak">${flame(18)}<b>${Math.max(1, streakWeeks())}</b></button>` : ''}<button class="ib bell" data-a="notes" aria-label="Notifications">${ui('bell', 22)}${unread ? '<i class="dot"></i>' : ''}</button></div></header>
+  return `<header class="top"><h1>${greeting()}${S.me ? `, ${esc(S.me.first)}` : ''}</h1><div class="hdr-r">${att && on('streak') ? `<button class="flame-chip" data-a="tab" data-tab="profile" aria-label="Streak">${flame(18)}<b>${Math.max(1, streakWeeks())}</b></button>` : ''}<button class="ib bell" data-a="notes" aria-label="Notifications">${ui('bell', 22)}${unread ? '<i class="dot"></i>' : ''}</button></div></header>
     ${S.locBanner ? `<div class="banner"><span class="bi">${ui('nav', 18)}</span><div><b>Enable Location Permissions</b><p>Get personalized recommendations for venues and classes near you.</p><button class="lnk" data-a="shareloc">Share My Location</button></div><button class="ib sm" data-a="hidebanner" aria-label="Dismiss">${ui('close', 18)}</button></div>` : ''}
-    ${streakBlock()}${nextBlock()}${giftBlock()}
+    ${on('streak') ? streakBlock() : ''}${nextBlock()}${on('gift') ? giftBlock() : ''}
     <section class="sec"><div class="sh"><h2>For you</h2>${S.prefs ? `<button class="lnk" data-a="prefs">Edit</button>` : ''}</div>
       ${S.prefs ? (fy.length ? `<div class="hs scroll">${fy.map(fyCard).join('')}</div>` : '<p class="mut pad">No matching classes this week — try editing your preferences.</p>') : `<button class="perso" data-a="prefs">${ui('spark', 22)}<span><b>Get classes picked for you</b>Answer 6 quick questions about what you like and when you're free.</span>${ui('chev', 18)}</button>`}</section>
     <section class="sec"><div class="sh"><h2>Trending in Barcelona</h2><button class="ib sm" data-a="toast" data-t="Most booked venues near you this week" aria-label="Info">${ui('info', 18)}</button></div><div class="hs scroll">${tr.map(cardSm).join('')}</div></section>`;
@@ -309,9 +311,9 @@ VIEWS.profile = t => {
     const left = (!S.me.giftUsed ? 1 : 0) + (S.me.bonus || 0);
     return `<header class="top"><h1>Profile</h1></header><section class="me"><span class="av">${esc(S.me.first[0] || '')}</span><div><b>${esc(S.me.first)}</b><p class="mut">${esc(S.me.email)}</p></div></section>
       <section class="mcard"><small>Free trial</small><b>${left} free class${left === 1 ? '' : 'es'} left</b><p>${S.me.seenAtt ? 'Your bonus class is ready — book it this week.' : 'Go to your first class and we\'ll add a bonus one.'}</p><button class="btn sm" data-a="plans" style="margin-top:12px">Choose a membership</button></section>
-      ${levelBlock()}<nav class="menu">${pref}<button data-a="tab" data-tab="checkin">${ui('qr', 20)}<span>Bookings & check-ins</span>${ui('chev', 18)}</button><button data-a="logout">${ui('logout', 20)}<span>Log out</span></button></nav><div class="pad">${demoBlock()}</div>`;
+      ${on('streak') ? levelBlock() : ''}<nav class="menu">${pref}<button data-a="tab" data-tab="checkin">${ui('qr', 20)}<span>Bookings & check-ins</span>${ui('chev', 18)}</button><button data-a="logout">${ui('logout', 20)}<span>Log out</span></button></nav><div class="pad">${demoBlock()}</div>`;
   }
-  return baseProfile(t).replace('<nav class="menu">', levelBlock() + '<nav class="menu">' + pref) + `<div class="pad">${demoBlock()}</div>`;
+  return baseProfile(t).replace('<nav class="menu">', (on('streak') ? levelBlock() : '') + '<nav class="menu">' + pref) + `<div class="pad">${demoBlock()}</div>`;
 };
 Object.assign(ACT, {
   dattend: () => {
@@ -463,5 +465,5 @@ Object.assign(ACT, {
 });
 document.addEventListener('submit', e => { if (e.target.id === 'composer') { e.preventDefault(); const i = $('#ag-in'); const v = i.value; i.value = ''; agentAsk(v); } });
 HOOKS.after.push(t => { if (t.v === 'agent') scrollChat(); });
-api.F = { recs, attended, upcoming, sendPush, nudge, isDone, dayWord, xpInfo, streakWeeks, triedCats, flame, checkProgress, INTERESTS, slotOf };
+api.F = { fyCard,  recs, attended, upcoming, sendPush, nudge, isDone, dayWord, xpInfo, streakWeeks, triedCats, flame, checkProgress, INTERESTS, slotOf };
 };

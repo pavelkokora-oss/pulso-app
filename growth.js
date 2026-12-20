@@ -12,6 +12,7 @@ const daysTo = d => Math.round((d - today0()) / 864e5);
 const addMonths = (d, n) => { const x = new Date(d); x.setMonth(x.getMonth() + n); return x; };
 const cap = s => s[0].toUpperCase() + s.slice(1);
 const member = () => S.me && !S.me.trial && S.me.plan;
+const on = k => (window.PULSO_ALLOW ? window.PULSO_ALLOW(k) : true);
 const PLANS = D.plans.map(p => p.id);
 const nextPlan = id => D.plans[PLANS.indexOf(id) + 1];
 const prevPlan = id => D.plans[PLANS.indexOf(id) - 1];
@@ -80,10 +81,10 @@ const prevProfile = VIEWS.profile;
 VIEWS.profile = t => {
   let h = prevProfile(t);
   if (member()) {
-    h = h.replace(/<section class="mcard">[\s\S]*?<\/section>/, memberCard() + fitCard());
+    h = h.replace(/<section class="mcard">[\s\S]*?<\/section>/, memberCard() + (on('fit') ? fitCard() : ''));
     h = h.replace('<nav class="menu">', `<nav class="menu"><button data-a="manage">${ui('tag', 20)}<span>Manage membership</span><em>${plan(S.me.plan).id}</em>${ui('chev', 18)}</button>`);
   }
-  if (S.me) h = h.replace('<nav class="menu">', `<nav class="menu"><button data-a="refopen">${ui('gift', 20)}<span>Invite friends</span><em>${earned() ? `+${earned()} class${earned() > 1 ? 'es' : ''}` : 'Get a free class'}</em>${ui('chev', 18)}</button>`);
+  if (S.me && on('ref')) h = h.replace('<nav class="menu">', `<nav class="menu"><button data-a="refopen">${ui('gift', 20)}<span>Invite friends</span><em>${earned() ? `+${earned()} class${earned() > 1 ? 'es' : ''}` : 'Get a free class'}</em>${ui('chev', 18)}</button>`);
   h = h.replace('<button class="btn ghost sm" data-a="dreset">', `<button class="btn ghost sm" data-a="scen">Open scenario switcher</button><button class="btn ghost sm" data-a="pmview">PM view: funnel & events</button><button class="btn ghost sm" data-a="dreset">`);
   return h;
 };
@@ -93,7 +94,7 @@ VIEWS.manage = () => {
   if (!member()) return `${backBar('Membership')}<div class="pg"><p class="mut">No active membership.</p><button class="btn wide" data-a="plans">See memberships</button></div>`;
   const me = S.me, r = renewInfo();
   const undo = me.cancelAt ? `<button class="btn wide" data-a="undocancel">Keep my membership</button>` : me.pause ? `<button class="btn ghost wide" data-a="resume">Cancel the pause</button>` : me.nextPlan ? `<button class="btn ghost wide" data-a="keepplan">Keep ${me.plan} instead</button>` : '';
-  return `${backBar('Manage membership')}<div class="pg">${memberCard(true)}${undo ? `<div class="mg-undo">${undo}</div>` : ''}${fitCard()}
+  return `${backBar('Manage membership')}<div class="pg">${memberCard(true)}${undo ? `<div class="mg-undo">${undo}</div>` : ''}${on('fit') ? fitCard() : ''}
     ${r.ends && daysTo(r.date) <= 30 ? renewalCard() : ''}
     <nav class="menu mg">
       <button data-a="plans">${ui('tag', 20)}<span>Change plan<small>Upgrade now, or downgrade from your next renewal</small></span>${ui('chev', 18)}</button>
@@ -136,7 +137,7 @@ ACT.okdone = () => { S.stack = S.stack.filter(x => !['planok', 'planchange', 'ca
 SHEETS.pause = () => {
   const r = renewInfo(), m = S.pm || 1, until = addMonths(r.date, m);
   return `<header class="bar"><button class="ib" data-a="closesheet" aria-label="Close">${ui('close')}</button><h1>Pause membership</h1><div class="rt"></div></header><div class="pg">
-    <p class="mut">Travelling, injured or just busy? Pause instead of cancelling — your streak, level and favourites stay.</p>
+    <p class="mut">Travelling, injured or just busy? Pause instead of cancelling — your bookings, favourites${on('streak') ? ', streak and level' : ''} stay.</p>
     <h2 class="fh">How long?</h2><div class="chipw big">${[1, 2, 3].map(n => `<button class="chip${m === n ? ' on' : ''}" data-a="pm" data-n="${n}">${n} month${n > 1 ? 's' : ''}</button>`).join('')}</div>
     <div class="kv"><span>Pause starts</span><span>${dmy(r.date)}</span></div><div class="kv"><span>Membership resumes</span><span>${dmy(until)}</span></div><div class="kv"><span>Charges while paused</span><span>0 €</span></div>
     <p class="mut small">You can use ${S.me.plan} as usual until ${dmy(r.date)}. You can end the pause early at any time.</p>
@@ -178,7 +179,7 @@ VIEWS.cancel = () => {
   if (cx.step === 3) { const u = usage(null), p = plan(me.plan), st = F.streakWeeks(), xi = F.xpInfo();
     return `${bar}${prog}<div class="pg"><h1 class="ttl">Confirm cancellation</h1>
       <div class="kv"><span>Your access ends</span><span>${dmy(r.date)}</span></div><div class="kv"><span>Charges after that</span><span>None</span></div>
-      <h2 class="fh">What you'll lose</h2><ul class="lose">${p.checkins - u.total > 0 ? `<li>${p.checkins - u.total} unused check-ins this month</li>` : ''}${st ? `<li>Your ${st}-week streak ${F.flame(16)}</li>` : ''}<li>Level ${xi.li + 1} · ${xi.level} (${xi.xp} XP)</li>${p.plus ? `<li>${p.plus} Plus visits a month</li>` : ''}<li>Access to ${p.venues} venues</li></ul>
+      <h2 class="fh">What you'll lose</h2><ul class="lose">${p.checkins - u.total > 0 ? `<li>${p.checkins - u.total} unused check-ins this month</li>` : ''}${on('streak') && st ? `<li>Your ${st}-week streak ${F.flame(16)}</li>` : ''}${on('streak') ? `<li>Level ${xi.li + 1} · ${xi.level} (${xi.xp} XP)</li>` : ''}${p.plus ? `<li>${p.plus} Plus visits a month</li>` : ''}<li>Access to ${p.venues} venues</li></ul>
       <div class="btn2 col"><button class="btn wide" data-a="cxkeep">Keep my membership</button><button class="btn ghost wide danger" data-a="cxconfirm">Cancel membership</button></div></div>`; }
   return `<div class="gate"><span class="okc grey">${ui('check', 44)}</span><h2>Your membership is cancelled</h2><p>You can keep using Pulso until ${dmy(parseYmd(me.cancelAt))}. We've sent a confirmation email.</p><button class="btn" data-a="undocancel2">Undo cancellation</button><button class="btn ghost" data-a="cxdone">Back to profile</button></div>`;
 };
@@ -211,7 +212,7 @@ function renewalCard() {
   return `<section class="renew"><small>${dur(me.dur).label} membership</small><b>Your term ends ${n <= 1 ? 'tomorrow' : `in ${n} days`}</b>
     <div class="yr"><span><b>${since.length}</b><small>visits</small></span><span><b>${top ? esc(top[0]) : '—'}</b><small>favourite</small></span><span><b>~${eur(value)}</b><small>value at drop-in prices</small></span></div>
     <p>After ${dmy(r.date)} it becomes monthly at ${eur(p.price.monthly)}. Renew for another year and keep paying ${eur(p.price.annual)}/month.</p>
-    <button class="btn wide" data-a="renewyear">Renew for a year · ${eur(p.price.annual)}/month</button><button class="btn ghost wide" data-a="renewmonthly">Continue monthly · ${eur(p.price.monthly)}</button></section>`;
+    <button class="btn wide" data-a="renewyear">Renew for a year · ${eur(p.price.annual)}/month</button><button class="btn ghost wide" data-a="renewmonthly">Continue monthly · ${eur(p.price.monthly)}</button><button class="lnk c" data-a="cancelflow">Don't renew</button><p class="mut small c">We let you know 15 days before any renewal.</p></section>`;
 }
 ACT.renewyear = () => { S.me.renewed = true; S.me.dur = 'annual'; saveMe(); track('renewal_annual'); okView('Renewed for another year', [`${S.me.plan} at ${eur(plan(S.me.plan).price.annual)}/month until ${dmy(renewInfo().date)}.`]); };
 ACT.renewmonthly = () => { S.me.dur = 'monthly'; const r = parseYmd(S.me.start); S.me.start = ymd(addMonths(r, 12)); saveMe(); track('renewal_monthly'); okView('You\'ll continue monthly', [`${S.me.plan} at ${eur(plan(S.me.plan).price.monthly)}/month. Cancel any time.`]); };
@@ -230,7 +231,7 @@ function firstMonth() {
   const steps = [
     { id: 'acct', t: 'Create your account', done: true },
     { id: 'app', t: 'Get the app', s: 'Check in and get reminders', done: !!S.me.app, a: 'handoff' },
-    { id: 'book', t: 'Book your first class', s: 'It\'s on us', done: booked, a: 'giftgo' },
+    { id: 'book', t: 'Book your first class', s: on('gift') ? 'It\'s on us' : 'Included in your membership', done: booked, a: 'giftgo' },
     { id: 'go', t: 'Go to your first class', s: 'Show your code at reception', done: a.length >= 1, a: 'fmgo' },
     { id: 'two', t: 'Second visit within 30 days', s: 'This is where the habit starts', done: a.length >= 2, a: 'fmtwo' },
     { id: 'new', t: 'Try a second activity', s: 'Members who mix stay longer', done: cats.size >= 2, a: 'fmnew' },
@@ -240,20 +241,20 @@ function firstMonth() {
 function checklistCard(fm) {
   const nx = fm.steps.find(s => !s.done), pct = Math.round(fm.n / fm.steps.length * 100);
   const ring = `<svg viewBox="0 0 36 36" width="48" height="48"><circle cx="18" cy="18" r="15" fill="none" stroke="var(--s3)" stroke-width="4"/><circle cx="18" cy="18" r="15" fill="none" stroke="var(--accent2)" stroke-width="4" stroke-linecap="round" stroke-dasharray="${pct * 0.942} 100" transform="rotate(-90 18 18)"/><text x="18" y="22" text-anchor="middle" font-size="10" font-weight="800" fill="currentColor">${fm.n}/${fm.steps.length}</text></svg>`;
-  return `<section class="fm" data-a="fmsheet"><div class="fm-h">${ring}<div><small>Day ${fm.day} of 30</small><b>Your first month</b><p class="mut">${nx ? `Next: ${nx.t}` : 'All done — claim your reward'}</p></div>${ui('chev', 18)}</div>
-    ${nx ? `<button class="btn sm" data-a="${nx.a}">${nx.t}</button>` : `<button class="btn sm" data-a="fmclaim">${ui('gift', 16)} Claim +1 bonus class</button>`}</section>`;
+  return `<section class="fm" data-a="fmsheet"><div class="fm-h">${ring}<div><small>Day ${fm.day} of 30</small><b>Your first month</b><p class="mut">${nx ? `Next: ${nx.t}` : on('fmReward') ? 'All done — claim your reward' : 'All done — the habit is there'}</p></div>${ui('chev', 18)}</div>
+    ${nx ? `<button class="btn sm" data-a="${nx.a}">${nx.t}</button>` : `<button class="btn sm" data-a="fmclaim">${on('fmReward') ? `${ui('gift', 16)} Claim +1 bonus class` : 'Finish my first month'}</button>`}</section>`;
 }
 SHEETS.fm = () => { const fm = firstMonth(); if (!fm) return `<header class="bar"><button class="ib" data-a="closesheet">${ui('close')}</button><h1>First month</h1><div class="rt"></div></header><div class="pg"><p class="mut">Completed.</p></div>`;
   return `<header class="bar"><button class="ib" data-a="closesheet" aria-label="Close">${ui('close')}</button><h1>Your first month</h1><div class="rt"></div></header><div class="pg">
-    <p class="mut">Day ${fm.day} of 30. Finish all steps and get a bonus class.</p>
+    <p class="mut">Day ${fm.day} of 30. ${on('fmReward') ? 'Finish all steps and get a bonus class.' : 'Your guide to a habit in the first month — in the app, not in your inbox.'}</p>
     <ol class="fml">${fm.steps.map(s => `<li class="${s.done ? 'done' : ''}"><i>${s.done ? ui('check', 14) : ''}</i><span><b>${s.t}</b>${s.s ? `<small>${s.s}</small>` : ''}</span>${!s.done && s.a ? `<button class="btn sm" data-a="${s.a}">Go</button>` : ''}</li>`).join('')}</ol>
-    ${fm.n === fm.steps.length ? `<button class="btn wide" data-a="fmclaim">${ui('gift', 18)} Claim +1 bonus class</button>` : `<div class="fm-rw">${ui('gift', 20)}<span><b>Reward</b>+1 bonus class when you finish</span></div>`}</div>`; };
+    ${fm.n === fm.steps.length ? `<button class="btn wide" data-a="fmclaim">${on('fmReward') ? `${ui('gift', 18)} Claim +1 bonus class` : 'Finish my first month'}</button>` : on('fmReward') ? `<div class="fm-rw">${ui('gift', 20)}<span><b>Reward</b>+1 bonus class when you finish</span></div>` : ''}</div>`; };
 ACT.fmsheet = () => openSheet({ v: 'fm' });
 const pickFor = test => { const r = F.recs(12).find(test) || F.recs(1)[0]; S.sheet = null; if (r) push({ v: 'item', key: r.key }); else { S.tab = 'classes'; render(); } };
 ACT.fmgo = () => { const b = F.upcoming()[0]; S.sheet = null; if (b) push({ v: 'item', key: b.key }); else ACT.giftgo(); };
 ACT.fmtwo = () => { const b = F.upcoming()[0]; S.sheet = null; if (b) push({ v: 'item', key: b.key }); else pickFor(() => true); };
 ACT.fmnew = () => { const tried = F.triedCats(); pickFor(x => !tried.has(x.c.cat)); };
-ACT.fmclaim = () => { S.me.fmDone = true; S.me.bonus = (S.me.bonus || 0) + 1; saveMe(); track('first_month_completed'); S.sheet = null; render(); toast('Bonus class added — well done!'); };
+ACT.fmclaim = () => { const rw = on('fmReward'); S.me.fmDone = true; if (rw) S.me.bonus = (S.me.bonus || 0) + 1; saveMe(); track('first_month_completed'); S.sheet = null; render(); toast(rw ? 'Bonus class added — well done!' : 'First month done — well done!'); };
 const prevGiftgo = ACT.giftgo; ACT.giftgo = e => { S.sheet = null; renderSheet(); prevGiftgo(e); };
 
 /* ================= web → app handoff ================= */
@@ -261,7 +262,7 @@ const isApp = () => matchMedia('(display-mode: standalone)').matches || navigato
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
 SHEETS.handoff = () => { const b = S.me && F.upcoming()[0], x = b && findItem(b.key);
   return `<header class="bar"><button class="ib" data-a="closesheet" aria-label="Close">${ui('close')}</button><h1>Get the app</h1><div class="rt"></div></header><div class="pg">
-    <div class="ho-art">${ui('qr', 56)}</div><h2 class="ttl c">You're already signed in</h2><p class="mut c">Open Pulso on your phone — no password needed. Check-in, reminders and your streak live there.</p>
+    <div class="ho-art">${ui('qr', 56)}</div><h2 class="ttl c">You're already signed in</h2><p class="mut c">Open Pulso on your phone — no password needed. Check-in, reminders and your bookings live there.</p>
     ${x ? `<div class="ho-cls"><small>Waiting for you in the app</small><div class="fyr"><div class="th">${A.cover(x.v.art, hash(x.c.name) % 3)}</div><div><b>${esc(x.c.name)}</b><p class="mut">${cap(F.dayWord(x.d))} · ${toHM(x.start)} · ${esc(x.v.name)}</p></div></div></div>` : ''}
     <button class="btn wide" data-a="openapp">Open the Pulso app</button><button class="btn ghost wide" data-a="toast" data-t="Demo: a sign-in link would be texted to your phone">Text me a sign-in link</button><button class="btn ghost wide" data-a="toast" data-t="Demo: your check-in pass would be added to Apple Wallet">Add check-in pass to Wallet</button>
     ${!isApp() && isIOS ? `<p class="mut small c" style="margin-top:12px">To install this demo: tap Share, then “Add to Home Screen”.</p>` : ''}</div>`; };
@@ -289,12 +290,12 @@ const prevItem = VIEWS.item;
 VIEWS.item = t => {
   let h = prevItem(t); const x = findItem(t.key); if (!x) return h;
   const first = !S.me || !F.attended().some(a => a.vid === x.v.id);
-  if (first) h = h.replace('<section class="blk"><h2>Important Info</h2>', `<section class="blk exp"><h2>${F.attended().length ? 'First time here?' : 'Your first visit'}</h2>
+  if (first && on('expect')) h = h.replace('<section class="blk"><h2>Important Info</h2>', `<section class="blk exp"><h2>${F.attended().length ? 'First time here?' : 'Your first visit'}</h2>
     <div class="exp-r">${ui('clock', 18)}<span><b>Arrive 10 minutes early</b>Tell the coach it's your first time — they'll show you around.</span></div>
     <div class="exp-r">${ui('qr', 18)}<span><b>Check in at reception</b>Show your code from the Check-in tab. No paper, no card.</span></div>
     <div class="exp-r">${ui('check', 18)}<span><b>Bring</b>${bringList(x.c.cat).join(' · ')}</span></div>
     ${x.type === 'class' ? `<div class="exp-r">${ui('cal', 18)}<span><b>Plans changed?</b>Reschedule or cancel for free until 1 hour before.</span></div>` : ''}</section><section class="blk"><h2>Important Info</h2>`);
-  h = h.replace(/<button class="btn ghost wide" data-a="cancel" data-key="([^"]*)">Cancel booking<\/button>/, (m, k) => `<div class="btn2"><button class="btn ghost" data-a="resched" data-key="${k}">${ui('cal', 18)} Reschedule</button><button class="btn ghost" data-a="cancel" data-key="${k}">Cancel</button></div>`);
+  if (on('resched')) h = h.replace(/<button class="btn ghost wide" data-a="cancel" data-key="([^"]*)">Cancel booking<\/button>/, (m, k) => `<div class="btn2"><button class="btn ghost" data-a="resched" data-key="${k}">${ui('cal', 18)} Reschedule</button><button class="btn ghost" data-a="cancel" data-key="${k}">Cancel</button></div>`);
   if (member() && !x.booked) {
     const c = canUse(x.v), p = plan(S.me.plan);
     let to = null;
@@ -356,11 +357,12 @@ const prevHome = VIEWS.home;
 VIEWS.home = t => {
   let h = prevHome(t);
   const fm = firstMonth(), extra = [];
-  if (member() && S.me.cancelAt && daysTo(parseYmd(S.me.cancelAt)) <= 7) extra.push(winbackCard());
-  if (member()) { const r = renewInfo(); if (r.ends && daysTo(r.date) <= 14 && !S.me.cancelAt) extra.push(renewalCard()); }
-  extra.push(upsellCard(), convertCard());
-  if (fm) { h = h.replace(/<section class="gift-c">[\s\S]*?<\/section>/, ''); extra.push(checklistCard(fm)); }
-  extra.push(habitCard());
+  if (on('winback') && member() && S.me.cancelAt && daysTo(parseYmd(S.me.cancelAt)) <= 7) extra.push(winbackCard());
+  if (on('renewal') && member()) { const r = renewInfo(); if (r.ends && daysTo(r.date) <= 15 && !S.me.cancelAt) extra.push(renewalCard()); }
+  if (on('upsellHome')) extra.push(upsellCard());
+  if (on('gift')) extra.push(convertCard());
+  if (fm && on('checklist')) { h = h.replace(/<section class="gift-c">[\s\S]*?<\/section>/, ''); extra.push(checklistCard(fm)); }
+  if (on('habit')) extra.push(habitCard());
   const block = extra.filter(Boolean).join('');
   const anchor = '<section class="sec"><div class="sh"><h2>For you</h2>';
   return block ? h.replace(anchor, block + anchor) : h;
@@ -388,10 +390,15 @@ const SCEN = [
   { id: 'cancel', t: 'Wants to cancel', s: 'Reason → tailored offer → honest confirm' },
   { id: 'winback', t: 'Cancelled, ends in 3 days', s: 'Win-back offer on Home' },
 ];
+const CUSTOM = {}, XSCEN = [];
+const scenById = id => SCEN.find(x => x.id === id) || XSCEN.find(x => x.id === id);
+const verOfScen = id => (XSCEN.find(x => x.id === id)?.vers) || ['full'];
 function setScenario(id) {
+  if (!scenById(id)) return;
+  if (!verOfScen(id).includes(S.ver)) { S.ver = verOfScen(id)[0]; try { localStorage.setItem('pulso.ver', S.ver); } catch {} }
   const memNow = (o = {}) => memberAcct({ start: ymd(addDays(today0(), -Math.min(15, today0().getDate() - 1))), ...o });
   (api.timers || []).splice(0).forEach(clearTimeout);
-  S.notes = []; S.chat = []; S.stack = []; S.sheet = null; S.tab = 'home'; S.cx = null; S.onb = null; S.onbDone = true; S.prefs = JSON.parse(JSON.stringify(PRESET));
+  S.notes = []; S.chat = []; S.sup = null; S.stack = []; S.sheet = null; S.tab = 'home'; S.cx = null; S.onb = null; S.onbDone = true; S.prefs = JSON.parse(JSON.stringify(PRESET));
   $('#fx')?.classList.remove('show'); $('#push')?.classList.remove('show');
   let me = null;
   if (id === 'guest') { S.prefs = null; S.onbDone = false; S.onb = { step: 0 }; }
@@ -403,19 +410,24 @@ function setScenario(id) {
   if (id === 'renewal') me = memberAcct({ dur: 'annual', start: ymd(addDays(addMonths(today0(), -12), 4)), checkins: Array.from({ length: 92 }, (_, i) => visit(2 + Math.round(i * 3.8), i)) });
   if (id === 'referral') me = memNow({ checkins: thisMonthVisits(4), bonus: 1, refs: [{ name: 'Maria', status: 'joined', at: ymd(addDays(today0(), -3)) }, { name: 'Jordi', status: 'invited', at: ymd(addDays(today0(), -1)) }] });
   if (id === 'winback') { const r = addDays(today0(), 3); me = memberAcct({ start: ymd(addMonths(r, -4)), cancelAt: ymd(r), checkins: [visit(20, 1), visit(12, 3), visit(5, 7)] }); }
+  const cu = CUSTOM[id]; if (cu?.me) me = cu.me({ acct, memberAcct, memNow, visit, thisMonthVisits, addMonths });
+  cu?.pre?.();
   if (me) S.accounts[me.email] = me;
-  S.me = me; if (me) { me.seenAtt = me.seenAtt ?? 0; me.evAtt = id === 'after1' ? 0 : (me.checkins.length + me.bookings.length); if (id !== 'after1' && id !== 'after2') me.seenAtt = me.checkins.length; }
+  const fresh = id === 'after1' || !!cu?.fresh;
+  S.me = me; if (me) { me.seenAtt = me.seenAtt ?? 0; me.evAtt = fresh ? 0 : (me.checkins.length + me.bookings.length); if (!fresh && id !== 'after2') me.seenAtt = me.checkins.length; }
   persist(); track('demo_scenario', { id }); S.scenId = id; try { localStorage.setItem('pulso.scen', id); } catch {}
   if (id === 'booked') { const r = F.recs(1)[0]; if (r) ACT.book({ dataset: { key: r.key } }); }
   if (id === 'cancel') { S.tab = 'profile'; S.stack = [{ v: 'manage' }]; S.cx = { step: 1 }; S.stack.push({ v: 'cancel' }); }
   if (id === 'low') { S.tab = 'profile'; }
   if (id === 'referral') { S.tab = 'profile'; setTimeout(() => openSheet({ v: 'ref' }), 50); }
+  cu?.post?.();
   render();
-  toast(`Scenario: ${SCEN.find(x => x.id === id).t}`);
+  if (!S._quiet) toast(`Scenario: ${scenById(id).t}`);
 }
 SHEETS.scen = () => `<header class="bar"><button class="ib" data-a="closesheet" aria-label="Close">${ui('close')}</button><h1>Demo scenarios</h1><div class="rt"></div></header><div class="pg">
-  <p class="mut small">Jump to a moment in the member journey. Data is synthetic and stays on this device.</p>
-  ${SCEN.map(x => x.g ? `<h2 class="fh">${x.g}</h2>` : `<button class="scn" data-a="setscen" data-id="${x.id}"><span><b>${x.t}</b><small>${x.s}</small></span>${ui('chev', 18)}</button>`).join('')}
+  <div class="chipw">${['v1', 'v2', 'full'].filter(k => VERS[k]).map(k => `<button class="chip${S.ver === k ? ' on' : ''}" data-a="setver" data-v="${k}">${VERS[k].name} · ${VERS[k].sub}</button>`).join('')}</div>
+  <p class="mut small">${curVer().d} Data is synthetic and stays on this device.</p>
+  ${curVer().scen.map(x => x.g ? `<h2 class="fh">${x.g}</h2>` : `<button class="scn" data-a="setscen" data-id="${x.id}"><span><b>${x.t}</b><small>${x.s}</small></span>${ui('chev', 18)}</button>`).join('')}
   <button class="lnk c" data-a="fabhide">${S.fabOff ? 'Show' : 'Hide'} the Demo button</button></div>`;
 ACT.scen = () => openSheet({ v: 'scen' });
 ACT.setscen = e => setScenario(e.dataset.id);
@@ -426,7 +438,7 @@ HOOKS.after.push(() => {
   f.hidden = !!S.fabOff;
 });
 const prevReset = ACT.dreset; ACT.dreset = () => { try { localStorage.removeItem(EVK); localStorage.removeItem('pulso.scen'); } catch {} prevReset(); };
-const fromHash = () => { const m = location.hash.match(/demo=(\w+)/); if (m && SCEN.some(x => x.id === m[1])) { setScenario(m[1]); try { history.replaceState(null, '', location.pathname + location.search); } catch {} } };
+const fromHash = () => { const m = location.hash.match(/demo=(\w+)/); if (m && scenById(m[1])) { setScenario(m[1]); try { history.replaceState(null, '', location.pathname + location.search); } catch {} } };
 setTimeout(fromHash, 0); addEventListener('hashchange', fromHash);
 
 /* ================= PM view ================= */
@@ -440,7 +452,7 @@ SHEETS.pm = () => {
     ['First visit', a.length >= 1, a[0] ? `day ${day(a[0].date)}` : ''],
     ['Second visit ≤ 30 days', a.length >= 2 && second <= 30, second ? `day ${second}` : ''],
   ];
-  const KPI = [['App install rate', 'Welcome screen handoff, signed-in link, checklist step'], ['Second-visit rate (30 days)', 'Flame + bonus class, “same time next week”, pushes at preferred time, reschedule'], ['First-month cancellations', 'Checklist, plan-fit, pause, reason-based offer'], ['Plan-change completion', 'Upgrade at the limit, compare with your venues, one confirm screen'], ['Referral sign-ups', 'Invite card after the first visit, +1 free class for each friend who joins']];
+  const KPI = [['App install rate', 'Welcome screen handoff, signed-in link, checklist step'], ['Second-visit rate (30 days)', 'Flame + bonus class, “same time next week”, pushes at preferred time, reschedule'], ['First-month cancellations', 'Checklist, plan-fit, pause, reason-based offer'], ['Plan-change completion', 'Upgrade at the limit, compare with your venues, one confirm screen'], ['Referral sign-ups', 'Invite card after the first visit, +1 free class for each friend who joins']].filter(k => on('ref') || k[0] !== 'Referral sign-ups');
   const fmt = p => Object.entries(p || {}).map(([k, v]) => `${k}=${v}`).join(' ');
   return `<header class="bar"><button class="ib" data-a="closesheet" aria-label="Close">${ui('close')}</button><h1>PM view</h1><div class="rt"></div></header><div class="pg">
     <h2 class="fh">This member's funnel</h2><ol class="fml">${steps.map(([t, d, s]) => `<li class="${d ? 'done' : ''}"><i>${d ? ui('check', 14) : ''}</i><span><b>${t}</b>${s ? `<small>${s}</small>` : ''}</span></li>`).join('')}</ol>
@@ -492,7 +504,7 @@ ACT.refhide = () => { S.me.refHide = true; saveMe(); render(); };
 const prevPromo = ACT.promo;
 ACT.promo = e => { const v = ($('#su-promo')?.value || '').trim().toUpperCase(); if (/^[A-Z]{1,6}-[A-Z0-9]{4}$/.test(v)) { S.draft.ref = v; track('referral_code_entered', { code: v }); toast('Code applied — your friend will get a free class when you join'); } else if (v) toast('This code isn\'t valid'); else prevPromo(e); };
 function refCard() {
-  if (!S.me || S.me.refHide || !F.attended().length || earned() >= REF_MAX) return '';
+  if (!on('ref') || !S.me || S.me.refHide || !F.attended().length || earned() >= REF_MAX) return '';
   return `<section class="ref-c"><div class="gift-i">${ui('gift', 24)}</div><div><b>Invite a friend, get a free class</b><p>When a friend joins Pulso with your link, you get +1 class on us.</p><button class="btn sm" data-a="refopen">Invite friends</button></div><button class="ib sm x" data-a="refhide" aria-label="Dismiss">${ui('close', 16)}</button></section>`;
 }
 const prevHome2 = VIEWS.home;
@@ -536,11 +548,12 @@ const FEATS = [
   { id: 'ref', t: 'Invite a friend', d: 'You get +1 free class when a friend joins', k: 'Referral sign-ups', run: () => sc('referral') },
   { id: 'pm', t: 'PM view: funnel & events', d: 'Where this member is in the funnel, tracked events', k: 'All KPIs', run: () => ACT.pmview() },
 ];
-const viewName = () => { const t = topView(); const n = { home: 'Home', venues: 'Venues', classes: 'Classes', agent: 'Agent', checkin: 'Check-in', profile: 'Profile', item: 'Class page', venue: 'Venue page', plans: 'Memberships', manage: 'Manage membership', planchange: 'Plan change', cancel: 'Cancel flow', planok: 'Confirmation', welcome: 'Welcome', signup: 'Sign-up', payment: 'Payment' }[S.onb ? 'onb' : t.v] || (S.onb ? 'Onboarding' : t.v); return n + (S.sheet ? ` · ${{ fm: 'first-month checklist', handoff: 'get the app', resched: 'reschedule', cancelbk: 'cancel booking', pause: 'pause', ref: 'invite friends', pm: 'PM view', notes: 'notifications', trial: 'free account', scen: 'scenarios' }[S.sheet.v] || S.sheet.v}` : ''); };
+const viewName = () => { const t = topView(); const n = { home: 'Home', venues: 'Venues', classes: 'Classes', agent: 'Agent', checkin: 'Check-in', profile: 'Profile', item: 'Class page', venue: 'Venue page', plans: 'Memberships', manage: 'Manage membership', planchange: 'Plan change', cancel: 'Cancel flow', planok: 'Confirmation', welcome: 'Welcome', signup: 'Sign-up', payment: 'Payment' }[S.onb ? 'onb' : t.v] || (S.onb ? 'Onboarding' : t.v); return n + (S.sheet ? ` · ${{ fm: 'first-month checklist', handoff: 'get the app', resched: 'reschedule', cancelbk: 'cancel booking', pause: 'pause', ref: 'invite friends', pm: 'PM view', notes: 'notifications', trial: 'free account', scen: 'scenarios', support: 'help & support' }[S.sheet.v] || S.sheet.v}` : ''); };
 function stateRows() {
   const me = S.me, rows = [];
-  const scn = SCEN.find(x => x.id === S.scenId);
-  rows.push(['Scenario', scn ? scn.t : 'Custom']);
+  const scn = scenById(S.scenId), vv = VERS[S.ver] || VERS.full;
+  rows.push(['Version', vv.name]);
+  rows.push(['Scenario', scn && verOfScen(scn.id).includes(S.ver) ? scn.t : 'Custom']);
   rows.push(['Screen', viewName()]);
   if (!me) { rows.push(['Member', 'Guest — not signed in']); rows.push(['Preferences', S.prefs ? S.prefs.interests.map(id => F.INTERESTS.find(i => i.id === id)?.label).join(', ') : 'Not set']); return rows; }
   const a = F.attended(), free = (!me.giftUsed ? 1 : 0) + (me.bonus || 0), xi = F.xpInfo(), fm = firstMonth();
@@ -548,18 +561,23 @@ function stateRows() {
   if (member()) { const p = plan(me.plan), pr = promoOn(); rows.push(['Plan', `${p.id} · ${dur(me.dur).label} · ${eur(priceNow(), !!pr)}/mo${pr ? ` (−${pr.pct}%)` : ''}`]); rows.push(['Status', statusLine().replace(/<[^>]+>/g, '')]); rows.push(['This month', `${usage(null).total} / ${p.checkins} check-ins`]); }
   else rows.push(['Plan', 'Free trial']);
   rows.push(['Visits', `${a.length} total`]);
-  rows.push(['Free classes', free ? `${free} to use` : 'None']);
-  rows.push(['Streak · level', `${F.streakWeeks()} wk · ${xi.level} (${xi.xp} XP)`]);
-  if (fm) rows.push(['First month', `Day ${fm.day} · ${fm.n}/${fm.steps.length} steps`]);
+  if (on('gift') || free) rows.push(['Free classes', free ? `${free} to use` : 'None']);
+  if (member()) { const mv = a.filter(x => x.date.slice(0, 7) === ymd(today0()).slice(0, 7)).length; rows.push(['Visits this month', String(mv)]); }
+  if (on('streak')) rows.push(['Streak · level', `${F.streakWeeks()} wk · ${xi.level} (${xi.xp} XP)`]);
+  if (fm && on('checklist')) rows.push(['First month', `Day ${fm.day} · ${fm.n}/${fm.steps.length} steps`]);
   if ((me.refs || []).length) rows.push(['Invites', `${earned()} joined · ${(me.refs || []).length - earned()} pending`]);
   rows.push(['App', me.app ? 'Installed, signed in' : 'Web only']);
   return rows;
 }
+const VERS = { full: { name: 'Full', sub: 'All ideas', d: 'Everything prototyped: gamification, AI agent, free first class, referrals, win-back — on top of V1 and V2.', scen: SCEN, feats: FEATS } };
+const curVer = () => VERS[S.ver] || VERS.full;
+const groupsOf = list => { const gs = []; let cur = null; for (const x of list) { if (x.g) { cur = { g: x.g, items: [] }; gs.push(cur); } else cur.items.push(x); } return gs; };
+const verTabs = () => `<div class="cab-ver">${['v1', 'v2', 'full'].filter(k => VERS[k]).map(k => `<button class="${S.ver === k ? 'on' : ''}" data-a="setver" data-v="${k}"><b>${VERS[k].name}</b><small>${VERS[k].sub}</small></button>`).join('')}</div><p class="cab-vd">${curVer().d}</p>`;
 function cabHTML() {
-  const groups = []; let cur = null;
-  for (const x of SCEN) { if (x.g) { cur = { g: x.g, items: [] }; groups.push(cur); } else cur.items.push(x); }
+  const vv = curVer(), groups = groupsOf(vv.scen), FEATS = vv.feats;
   let n = 0;
-  return `<header class="cab-h"><span class="logo">${api.logo()}</span><div><b>Demo cabinet</b><small>Onboarding & Activation ideas · click a scenario or a feature</small></div></header>
+  return `<header class="cab-h"><span class="logo">${api.logo()}</span><div><b>Demo cabinet</b><small>Onboarding & Activation ideas · pick a version, then a scenario or a feature</small></div></header>
+    <section class="cab-s"><h3>Version</h3>${verTabs()}</section>
     <section class="cab-s"><h3>Member journey</h3>${groups.map(g => `<div class="cab-g"><small>${g.g}</small><div class="cab-chips">${g.items.map(x => `<button class="cab-chip${S.scenId === x.id ? ' on' : ''}" data-a="cabscen" data-id="${x.id}" title="${esc(x.s)}">${x.t}</button>`).join('')}</div></div>`).join('')}</section>
     <section class="cab-s"><h3>Current state</h3><dl class="cab-st">${stateRows().map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl></section>
     <section class="cab-s"><h3>Features we added <span>${FEATS.filter(f => f.id).length}</span></h3>${FEATS.map(f => f.g ? `<small class="cab-fg">${f.g}</small>` : `<button class="cab-f${S.cabFeat === f.id ? ' on' : ''}" data-a="cabfeat" data-id="${f.id}"><i>${++n}</i><span><b>${f.t}</b><small>${f.d}</small></span><em>${f.k}</em></button>`).join('')}</section>
@@ -573,8 +591,10 @@ function renderCab() {
   el.hidden = false; const st = el.scrollTop; el.innerHTML = cabHTML(); el.scrollTop = st;
 }
 ACT.cabscen = e => { S.cabFeat = null; setScenario(e.dataset.id); };
-ACT.cabfeat = e => { const f = FEATS.find(x => x.id === e.dataset.id); if (!f) return; S.cabFeat = f.id; track('demo_feature_opened', { id: f.id }); f.run(); renderCab(); };
+ACT.cabfeat = e => { const f = curVer().feats.find(x => x.id === e.dataset.id); if (!f) return; S.cabFeat = f.id; track('demo_feature_opened', { id: f.id }); f.run(); renderCab(); };
 HOOKS.after.push(renderCab);
+ACT.setver = e => { const v = e.dataset.v; if (!VERS[v]) return; S.ver = v; try { localStorage.setItem('pulso.ver', v); } catch {} S.cabFeat = null; S.sheet = null; track('demo_version', { v }); setScenario(VERS[v].start); const el = $('#cab'); if (el) el.scrollTop = 0; };
+api.G = { VERS, CUSTOM, XSCEN, setScenario, scenById, track, flash, toItem, noCelebrate, fit, fitCard, member, renewInfo, priceNow, promoOn, firstMonth, usage, PRESET, topView, daysTo, cap, nextPlan };
 DESK.addEventListener?.('change', () => render());
 document.addEventListener('click', () => setTimeout(() => { if (DESK.matches) { const el = $('#cab'); if (el) { const st = el.scrollTop; el.innerHTML = cabHTML(); el.scrollTop = st; } } }, 60));
 
