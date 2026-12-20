@@ -228,9 +228,11 @@ const VIEWS = {
     <section class="sec"><div class="sh"><h2>Wellness & recovery</h2></div><div class="hs scroll">${D.venues.filter(v => v.cats.some(c => ['Spa', 'Sauna', 'Massage', 'Recovery', 'Cryotherapy', 'Yoga'].includes(c))).map(cardSm).join('')}</div></section>`;
   },
   venues() {
-    const top = `<div class="stick">${searchBox()}${chipBar('venues')}</div>`;
-    if (S.venuesView === 'map') return top + `<div id="results" class="mapwrap">${RESULTS.venuesMap()}</div><button class="pill" data-a="vview" data-v="list">${ui('list', 16)} List View</button>`;
-    return top + `<div id="results">${RESULTS.venues()}</div><button class="pill" data-a="vview" data-v="map">${ui('map', 16)} Map View</button>`;
+    const m = S.venuesView === 'map';
+    const seg = `<div class="vseg"><button class="${m ? '' : 'on'}" data-a="vview" data-v="list">${ui('list', 16)} List</button><button class="${m ? 'on' : ''}" data-a="vview" data-v="map">${ui('map', 16)} Map</button></div>`;
+    const top = `<div class="stick">${searchBox()}${chipBar('venues')}${seg}</div>`;
+    if (m) return top + `<div id="results" class="mapwrap">${RESULTS.venuesMap()}</div>`;
+    return top + `<div id="results">${RESULTS.venues()}</div>`;
   },
   classes() {
     return `<div class="stick">${searchBox()}${chipBar('classes')}

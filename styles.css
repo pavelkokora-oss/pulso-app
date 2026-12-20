@@ -560,3 +560,6 @@ svg{display:block}
 .demo-n .lnk{color:#ffd54a;text-decoration:underline;font-weight:700;padding:0;font-size:12px}.demo-n svg{vertical-align:-2px}
 .v1m .demo-n{grid-column:1/-1;margin:0}.v1m .demo-n .lnk{display:inline;font-size:12px}
 .cab-pz{padding:8px 12px;font-size:13px;color:#ffe9a8}
+.vseg{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:8px 16px 6px;padding:4px;border-radius:12px;background:var(--s1)}
+.vseg button{display:flex;align-items:center;justify-content:center;gap:6px;height:34px;border:0;border-radius:9px;background:transparent;color:var(--mut);font-weight:700;font-size:14px}
+.vseg button.on{background:var(--accent);color:#fff}
