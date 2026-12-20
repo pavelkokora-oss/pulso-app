@@ -589,3 +589,13 @@ svg{display:block}
 .sup-picks{display:flex;flex-direction:column;gap:6px;margin-top:8px}
 .sup-pick{display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 8px;width:100%;padding:9px 12px;border:0;border-radius:12px;background:var(--bg);color:inherit;text-align:left}
 .sup-pick b{font-size:14px}.sup-pick small{grid-row:2;color:var(--mut);font-size:12px}.sup-pick svg{grid-row:1/3;grid-column:2}
+/* button hygiene pass */
+.flame-chip{gap:4px;height:32px;padding:0 12px 0 9px;border:1px solid rgba(255,122,46,.35);background:rgba(255,122,46,.12);color:#fff;font-size:15px;font-weight:800;line-height:1}
+.flame-chip svg{width:18px;height:18px;flex:none}.flame-chip b{font-weight:800}
+body.desk .fl{top:22px}body.desk .fl.l{left:20px}body.desk .fl.r{right:20px}
+.fl .ib,.fl.ib{background:rgba(0,0,0,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.flm-d i.gift{border:1px solid rgba(255,213,74,.4);background:#2a2516;color:#ffd54a;gap:3px}
+.flm-d i.gift small{font-size:10.5px;font-weight:800;letter-spacing:.2px}
+.flm-d i.gift.on{border-color:#3ccf7a;background:#1d3a26;color:#5fd895}
+.flm-mini em{border:1px solid rgba(255,213,74,.4);background:#2a2516;color:#ffd54a}.flm-mini em.on{border-color:#3ccf7a;background:#1d3a26;color:#5fd895}
+.flm-mini.big em{border-style:solid}

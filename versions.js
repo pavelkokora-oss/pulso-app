@@ -167,7 +167,7 @@ VIEWS.profile = t => {
     if (on('upProfile') && G.fit().kind === 'up') h = h.replace(/(<section class="mcard2">[\s\S]*?<\/section>)/, `$1${G.fitCard()}`);
   }
   if (on('month') && S.me && F.attended().length) { const r = inRow(), next = r < 5 ? 5 : r < 10 ? 10 : 0;
-    h = h.replace('<nav class="menu">', `<button class="flm-p" data-a="flamesheet">${F.flame(28)}<span><b>${r} in a row</b><small>${next ? `${next - r} more to a free class` : 'Free classes earned'}</small></span><span class="flm-mini">${Array.from({ length: 5 }, (_, i) => i < 4 ? `<i class="${i < (r && r % 5 === 0 ? 4 : r % 5) ? 'on' : ''}"></i>` : `<em class="${r && r % 5 === 0 ? 'on' : ''}">${ui('gift', 14)}</em>`).join('')}</span>${ui('chev', 18)}</button><nav class="menu">`); }
+    h = h.replace('<nav class="menu">', `<button class="flm-p" data-a="flamesheet">${F.flame(28)}<span><b>${r} in a row</b><small>${r && r % 5 === 0 ? '🎁 Free class earned' : next ? `${next - r} more to a free class` : 'Free classes earned'}</small></span><span class="flm-mini">${Array.from({ length: 5 }, (_, i) => i < 4 ? `<i class="${i < (r && r % 5 === 0 ? 4 : r % 5) ? 'on' : ''}"></i>` : `<em class="${r && r % 5 === 0 ? 'on' : ''}">${ui('gift', 14)}</em>`).join('')}</span>${ui('chev', 18)}</button><nav class="menu">`); }
   if (on('support')) h = h.replace('<nav class="menu">', `<nav class="menu"><button data-a="support">${ui('info', 20)}<span>Help & support</span><em>AI · 24/7</em>${ui('chev', 18)}</button>`);
   return h;
 };
