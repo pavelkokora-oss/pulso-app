@@ -9,9 +9,9 @@ const timers = () => api.timers || (api.timers = []);
 const later = (fn, ms) => timers().push(setTimeout(fn, ms));
 
 /* ================= which feature is on in which version ================= */
-const ALL = ['gift', 'streak', 'agent', 'winback', 'renewal', 'upsellHome', 'fit', 'checklist', 'fmReward', 'habit', 'ref', 'expect', 'resched', 'because', 'month', 'outHome', 'upProfile', 'mgButtons', 'support', 'pushSeries', 'reminders'];
+const ALL = ['gift', 'streak', 'loyalty', 'agent', 'winback', 'renewal', 'upsellHome', 'fit', 'checklist', 'fmReward', 'habit', 'ref', 'expect', 'resched', 'because', 'month', 'outHome', 'upProfile', 'mgButtons', 'support', 'pushSeries', 'reminders'];
 const ALLOW = {
-  full: new Set(ALL.filter(k => !['month', 'outHome', 'upProfile', 'mgButtons'].includes(k))),
+  full: new Set(ALL.filter(k => !['month', 'outHome', 'upProfile', 'mgButtons', 'gift', 'streak', 'checklist', 'fmReward'].includes(k))),
   v1: new Set(['renewal', 'because', 'month', 'outHome', 'upProfile', 'mgButtons', 'support', 'pushSeries', 'reminders']),
   v2: new Set(['renewal', 'fit', 'checklist', 'habit', 'expect', 'resched', 'reminders']),
 };
@@ -26,35 +26,46 @@ const monthVisits = () => { const m = ymd(today0()).slice(0, 7); return F.attend
 const monthName = () => today0().toLocaleString('en', { month: 'long' });
 const left = () => { if (!member()) return null; return Math.max(0, plan(S.me.plan).checkins - usage(null).total); };
 
-/* ================= pushes: series after install, reminders, second visit ================= */
-function playSeries(list, label) {
-  list.filter(Boolean).forEach(([when, msg], i) => later(() => { toast(`${when}${label ? ' · ' + label : ''}`); F.sendPush(msg); }, 400 + i * 3400));
+/* ================= mobile pushes, shown on a lock screen ================= */
+// Nothing is sent automatically: each push is opened on purpose from the cabinet (or the DEMO sheet).
+const hm = m => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const nowM = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
+function ensureBooking() {
+  let b = F.upcoming()[0];
+  if (!b && S.me) { const r = F.recs(15).find(x => api.canUse(x.v).ok); if (r) { S.me.bookings.push({ key: r.key, vid: r.v.id, date: r.date, t: r.t, name: r.c.name, cat: r.c.cat }); saveMe(); render(); b = F.upcoming()[0]; } }
+  return b && findItem(b.key);
 }
-function pushSeries() {
-  const n = left() ?? 10, rs = F.recs(4), r1 = rs[1] || rs[0], r2 = rs[2] || rs[0];
-  const sl = r1 && F.slotOf(r1.start), reset = member() ? dmy(G.renewInfo().date) : null;
-  playSeries([
-    ['Day 1 after install', { title: `You have ${n} check-ins to use`, body: 'Take a look at what\'s near you and start with one class — we\'ve picked a few for you.', tab: 'home' }],
-    ['Day 3', { title: '1,000+ activities in Barcelona are waiting', body: 'Yoga, spa, HIIT and more — already included in what you pay. See what we picked for you.', tab: 'home' }],
-    r1 && ['Day 7', { title: 'Your first class is one tap away', body: `${r1.c.name} at ${r1.v.name}, ${F.dayWord(r1.d)} ${toHM(r1.start)}${sl ? ` — fits your ${sl.label.toLowerCase()} routine` : ''}.`, key: r1.key }],
-    r2 && ['Day 14', { title: `${n} check-ins left${reset ? ` until ${reset}` : ' this month'}`, body: `They don't roll over. ${r2.c.name} ${F.dayWord(r2.d)} at ${toHM(r2.start)} is ${distTxt(r2.v)} away.`, key: r2.key }],
-    ['Day 30', { title: 'Need a hand getting started?', body: 'Tell us what you\'re looking for and we\'ll find it for you. Tap to chat with support.', a: 'support' }],
-  ], 'stops once a class is booked');
+const PUSHES = {
+  d1: () => ({ when: 'Day 1 after install', title: `You have ${left() ?? 10} check-ins to use`, body: 'Take a look at what\'s near you and start with one class — we\'ve picked a few for you.', tab: 'home' }),
+  d3: () => ({ when: 'Day 3', title: '1,000+ activities in Barcelona are waiting', body: 'Yoga, spa, HIIT and more — already included in what you pay. See what we picked for you.', tab: 'home' }),
+  d7: () => { const r = F.recs(3)[1] || F.recs(1)[0], sl = r && F.slotOf(r.start); return r && { when: 'Day 7', title: 'Your first class is one tap away', body: `${r.c.name} at ${r.v.name}, ${F.dayWord(r.d)} ${toHM(r.start)}${sl ? ` — fits your ${sl.label.toLowerCase()} routine` : ''}.`, key: r.key }; },
+  d14: () => { const r = F.recs(4)[2] || F.recs(1)[0], n = left() ?? 10; return r && { when: 'Day 14', title: `${n} check-ins left${member() ? ` until ${dmy(G.renewInfo().date)}` : ' this month'}`, body: `They don't roll over. ${r.c.name} ${F.dayWord(r.d)} at ${toHM(r.start)} is ${distTxt(r.v)} away.`, key: r.key }; },
+  d30: () => ({ when: 'Day 30', title: 'Need a hand getting started?', body: 'Tell us what you\'re looking for and we\'ll find it for you. Tap to chat with support.', a: on('support') ? 'support' : null, tab: 'home' }),
+  h3: () => { const x = ensureBooking(); return x && { when: '3 hours before', at: x.start - 180, d: x.d, title: `${G.cap(F.dayWord(x.d))} at ${toHM(x.start)}: ${x.c.name}`, body: `${x.v.name} · ${distTxt(x.v)} away. Can't make it? ${on('resched') ? 'Reschedule or cancel' : 'Cancel'} for free until 1 hour before.`, key: x.key }; },
+  h1: () => { const x = ensureBooking(); return x && { when: '1 hour before', at: x.start - 60, d: x.d, title: `In 1 hour: ${x.c.name}`, body: 'Leave in about 20 minutes. Your check-in code is ready in the app — show it at reception.', key: x.key }; },
+  second: () => { const last = F.attended().at(-1), booked = new Set(F.upcoming().map(b => b.key)), rs = F.recs(20).filter(x => !booked.has(x.key)), r = (last && rs.find(x => x.c.cat === last.cat)) || rs[0], sl = r && F.slotOf(r.start);
+    return r && { when: 'The day after the first class', title: 'Ready for round two?', body: `${r.c.name} at ${r.v.name}, ${F.dayWord(r.d)} ${toHM(r.start)}${sl ? ` — fits your ${sl.label.toLowerCase()} routine` : ''}.`, key: r.key }; },
+  comeback: () => { const r = F.recs(1)[0]; return r && { when: '10 days without a visit', title: 'We saved you a spot', body: `${r.c.name} ${F.dayWord(r.d)} at ${toHM(r.start)} · ${r.left} spots left · ${distTxt(r.v)} away.`, key: r.key }; },
+};
+let LOCK = [];
+function showLock(ids, caption) {
+  if (!S.me && G.VERS[S.ver]) G.setScenario(G.VERS[S.ver].start);
+  LOCK = ids.map(id => PUSHES[id]?.()).filter(Boolean); if (!LOCK.length) return;
+  LOCK.forEach(n => { S.notes.unshift({ id: Date.now() + Math.random() + '', at: Date.now(), read: false, title: n.title, body: n.body, key: n.key, tab: n.tab, a: n.a }); }); S.notes = S.notes.slice(0, 30); api.persist();
+  const at = LOCK[0].at ?? nowM(), day = LOCK[0].d || new Date();
+  $('#lock')?.remove();
+  $('#app').insertAdjacentHTML('beforeend', `<div id="lock" class="lock"><div class="lk-demo">Mobile push · ${esc(caption || LOCK[0].when)}</div>
+    <div class="lk-top"><small>${day.toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'long' })}</small><b>${hm(at)}</b></div>
+    <div class="lk-list">${LOCK.map((n, i) => `<button class="lk-n" data-a="lockopen" data-i="${i}"><span class="pi">${api.uif('spark', 16)}</span><span class="pt"><span class="pr"><b>PULSO</b><small>${LOCK.length > 1 ? esc(n.when) : 'now'}</small></span><strong>${esc(n.title)}</strong><em>${esc(n.body)}</em></span></button>`).join('')}</div>
+    <button class="lk-x" data-a="lockclose">Tap a notification to open the app · close</button></div>`);
+  G.track('push_shown', { ids: ids.join(',') });
 }
-function reminders() {
-  const b = F.upcoming()[0], x = b && findItem(b.key); if (!x) return toast('Book a class first');
-  playSeries([
-    ['3 hours before', { title: `${G.cap(F.dayWord(x.d))} at ${toHM(x.start)}: ${x.c.name}`, body: `${x.v.name} · ${distTxt(x.v)} away. Can't make it? ${on('resched') ? 'Reschedule or cancel' : 'Cancel'} for free until 1 hour before.`, key: x.key }],
-    ['1 hour before', { title: `In 1 hour: ${x.c.name}`, body: 'Leave in about 20 minutes. Your check-in code is ready in the app — show it at reception.', key: x.key }],
-  ]);
-}
-function secondPush() {
-  const last = F.attended().at(-1), booked = new Set(F.upcoming().map(b => b.key));
-  const rs = F.recs(20).filter(x => !booked.has(x.key)), pick = (last && rs.find(x => x.c.cat === last.cat)) || rs[0];
-  if (!pick) return;
-  const sl = F.slotOf(pick.start);
-  F.sendPush({ title: 'Ready for round two?', body: `${pick.c.name} at ${pick.v.name}, ${F.dayWord(pick.d)} ${toHM(pick.start)}${sl ? ` — fits your ${sl.label.toLowerCase()} routine` : ''}.`, key: pick.key });
-}
+ACT.lockclose = () => $('#lock')?.remove();
+ACT.lockopen = e => { const n = LOCK[+e.dataset.i]; $('#lock')?.remove(); if (!n) return; G.track('push_opened', { title: n.title }); S.sheet = null;
+  if (n.a === 'support') return ACT.support(); if (n.key && findItem(n.key)) { S.stack = []; push({ v: 'item', key: n.key }); } else { S.tab = n.tab || 'home'; S.stack = []; render(); } };
+const pushSeries = () => showLock(['d1', 'd3', 'd7', 'd14', 'd30'], 'series after install, stops once a class is booked');
+const reminders = () => showLock(['h3', 'h1'], 'reminders before the class');
+const secondPush = () => showLock(['second']);
 const prevOpen = ACT.openpush;
 ACT.openpush = e => { const n = S.notes.find(x => x.id === e.dataset.id); if (n?.a === 'support') { $('#push')?.classList.remove('show'); n.read = true; S.sheet = null; return ACT.support(); } prevOpen(e); };
 
@@ -68,18 +79,11 @@ function legend(first) {
     <div class="cel-r"><span><b>${mv}</b><small>visit${mv === 1 ? '' : 's'} in ${monthName()}</small></span>${l != null ? `<span><b>${l}</b><small>check-ins left</small></span>` : ''}</div>
     <button class="btn wide" data-a="celnext">Book my next class</button><button class="lnk c" data-a="celclose">Later</button></div>`;
   fx.classList.add('show');
-  later(secondPush, 4500);
 }
 api.hook = (name, arg) => {
   if (S.ver === 'full') return false;
   if (name === 'celebrate') {
-    if (arg && S.me) { S.me.bonus = Math.max(0, (S.me.bonus || 0) - 1); saveMe(); render(); }
     if (S.ver === 'v1') legend(arg); else toast('First visit done ✓');
-    return true;
-  }
-  if (name === 'welcome') {
-    const r = F.recs(1)[0], p = member() ? plan(S.me.plan) : null;
-    F.sendPush({ title: 'Your picks are ready', body: `${p ? `${p.checkins} check-ins a month are included in your ${p.id} plan. ` : ''}${r ? `First up: ${r.c.name} at ${r.v.name}, ${F.dayWord(r.d)} ${toHM(r.start)}.` : ''}`, ...(r ? { key: r.key } : { tab: 'home' }) });
     return true;
   }
   return false;
@@ -127,7 +131,7 @@ VIEWS.profile = t => {
     const me = S.me;
     if (on('mgButtons')) {
       const btns = me.cancelAt ? `<div class="mg3"><button class="btn sm" data-a="undocancel">Keep my membership</button></div>`
-        : `<div class="mg3">${me.pause ? `<button class="btn ghost sm" data-a="resume">${ui('clock', 16)} End pause</button>` : `<button class="btn ghost sm" data-a="pausesheet">${ui('clock', 16)} Pause</button>`}<button class="btn ghost sm" data-a="plans">${ui('tag', 16)} Change plan</button><button class="btn ghost sm" data-a="cancelflow">${ui('close', 16)} Cancel subscription</button></div>`;
+        : `<div class="mg3">${me.pause ? `<button class="btn ghost sm" data-a="resume">${ui('clock', 16)} End pause</button>` : `<button class="btn ghost sm" data-a="pausesheet">${ui('clock', 16)} Pause</button>`}<button class="btn ghost sm" data-a="plans">${ui('tag', 16)} Change plan</button></div><button class="lnk mg-more" data-a="manage">Manage membership: pause, change or cancel ${ui('chev', 14)}</button>`;
       h = h.replace(/(<section class="mcard2">[\s\S]*?)<button class="btn ghost sm" data-a="manage">Manage membership<\/button>(<\/section>)/, `$1${btns}$2`);
     }
     if (on('upProfile') && G.fit().kind === 'up') h = h.replace(/(<section class="mcard2">[\s\S]*?<\/section>)/, `$1${G.fitCard()}`);
@@ -171,7 +175,6 @@ const bookFirst = () => { const r = F.recs(15).find(x => x.type !== 'free' && ap
 const toProfile = () => { S.tab = 'profile'; };
 const S1 = (id, t, s, o) => ({ id, t, s, ...o });
 const common = p => ({
-  web: S1(p + 'web', 'Signed up on the web', 'Welcome screen → open the app signed in', { me: H => newMember(H, { app: false }), post: () => { S.stack = [{ v: 'welcome' }]; } }),
   new: S1(p + 'new', 'App opened for the first time', 'Onboarding questions → picks', { me: H => newMember(H), pre: () => { S.prefs = null; S.onbDone = false; S.onb = { step: 0 }; } }),
   home: S1(p + 'home', 'Onboarded, nothing booked', 'Picks on Home', { me: H => newMember(H, { start: ago(1) }) }),
   booked: S1(p + 'booked', 'First class booked', 'Next up, reminders', { me: H => newMember(H, { start: ago(1) }), post: bookFirst }),
@@ -198,14 +201,13 @@ function register(ver, groups) {
   return list;
 }
 const V1S = register('v1', [
-  ['Sign-up → app install', [c1.web]],
   ['App install → first booking', [c1.new, c1.home]],
   ['First booking → first visit', [c1.booked]],
   ['First visit → second visit', [c1.after1]],
   ['Membership management', [c1.member, c1.near, v1out, c1.cancel]],
 ]);
 const V2S = register('v2', [
-  ['Own activation', [c2.web, c2.new, c2.home, c2.booked, c2.after1]],
+  ['Own activation', [c2.new, c2.home, c2.booked, c2.after1]],
   ['Own membership management', [c2.member, c2.near, v2low, v2renew, c2.cancel]],
 ]);
 
@@ -214,22 +216,21 @@ const sc = id => G.setScenario(id);
 const quiet = () => { G.noCelebrate(); $('#fx')?.classList.remove('show'); timers().splice(0).forEach(clearTimeout); };
 const salt = () => { const v = V('salt'); if (v?.free?.[0]) G.toItem(`salt|${ymd(today0())}|free|${v.free[0].name}`); };
 const V1F = [
-  { g: 'Sign-up → app install' },
-  { id: 'v1handoff', t: 'Web → app handoff', d: 'Right after paying on the web: open the app already signed in', k: 'App install rate', run: () => sc('v1web') },
   { g: 'App install → first booking' },
   { id: 'v1onb', t: 'Onboarding questions', d: 'Interests, time of day, days, goal, level, reminders opt-in', k: 'First booking', run: () => sc('v1new') },
   { id: 'v1fy', t: 'Offers based on the answers', d: '“For you” on Home, with the reason for each class', k: 'First booking', run: () => { sc('v1home'); G.flash('.fy'); } },
-  { id: 'v1series', t: 'Pushes on day 1, 3, 7, 14 and 30', d: 'After install, until the first booking — plays the whole series', k: 'First booking', run: () => { sc('v1home'); pushSeries(); } },
+  { id: 'v1series', t: 'Pushes on day 1, 3, 7, 14 and 30', d: 'After install, until the first booking — shown on the lock screen', k: 'First booking', run: () => pushSeries() },
   { g: 'First booking → first visit' },
-  { id: 'v1remind', t: 'Reminders 3 h and 1 h before', d: 'Time, place, distance; check-in code ready', k: 'Show-up rate', run: () => { sc('v1booked'); reminders(); } },
+  { id: 'v1remind3', t: 'Push 3 hours before the class', d: 'Time, place, distance; free cancel until 1 h before', k: 'Show-up rate', run: () => showLock(['h3']) },
+  { id: 'v1remind1', t: 'Push 1 hour before the class', d: 'When to leave; check-in code is ready', k: 'Show-up rate', run: () => showLock(['h1']) },
   { g: 'First visit → second visit' },
   { id: 'v1legend', t: '“You crushed it” + visits this month', d: 'Right after the first class; the count stays on Home', k: '2nd visit ≤ 30d', run: () => sc('v1after1') },
   { id: 'v1because', t: 'Feed based on where you went', d: '“Because you went to …”: same studio, same activity', k: '2nd visit ≤ 30d', run: () => { sc('v1after1'); quiet(); G.flash('.bec'); } },
-  { id: 'v1second', t: 'Second-visit push at your time', d: 'Uses the time of day picked in onboarding', k: '2nd visit ≤ 30d', run: () => { sc('v1after1'); quiet(); secondPush(); } },
+  { id: 'v1second', t: 'Second-visit push at your time', d: 'Uses the time of day picked in onboarding', k: '2nd visit ≤ 30d', run: () => secondPush() },
   { g: 'Retention & reputation' },
   { id: 'v1support', t: 'Customer support in the app', d: 'Live chat: check-in, no-show fee, payments, plan, venue', k: 'Retention · rating', run: () => { sc('v1member'); ACT.support(); } },
   { g: 'Membership management' },
-  { id: 'v1btns', t: 'Pause · Change plan · Cancel in Profile', d: 'All three visible by default, no digging', k: 'Self-service', run: () => { sc('v1member'); G.flash('.mg3'); } },
+  { id: 'v1btns', t: 'Pause and Change plan in Profile', d: 'Right on the membership card; cancel is in Manage membership', k: 'Self-service', run: () => { sc('v1member'); G.flash('.mg3'); } },
   { id: 'v1cancel', t: 'Cancel: reason → offer → cancel', d: 'One offer that matches the reason, then an honest confirm', k: '1st-month cancels', run: () => sc('v1cancel') },
   { id: 'v1down', t: 'Downgrade only when asked', d: 'When you pick a cheaper plan, or say you use it too little', k: '1st-month cancels', run: () => { sc('v1cancel'); S.cx = { step: 2, reason: 'usage' }; render(); } },
   { id: 'v1near', t: 'Running out → upgrade in Profile', d: '8 of 10 check-ins used', k: 'Plan-change completion', run: () => { sc('v1near'); G.flash('.fit.up'); } },
@@ -239,12 +240,11 @@ const V1F = [
 ];
 const V2F = [
   { g: 'Own activation' },
-  { id: 'v2handoff', t: 'Sign-up → app install', d: 'Welcome screen opens the app already signed in', k: 'App install rate', run: () => sc('v2web') },
   { id: 'v2onb', t: 'Onboarding in the app', d: 'Interests and schedule, asked once', k: 'First booking', run: () => sc('v2new') },
   { id: 'v2fy', t: 'First booking from picks', d: 'Classes that match the answers, bookable from Home', k: 'First booking', run: () => { sc('v2home'); G.flash('.fy'); } },
   { id: 'v2guide', t: 'Guided first month in the app', d: 'Checklist on Home instead of CRM emails: app, booking, visit, 2nd visit, new activity', k: '2nd visit ≤ 30d', run: () => { sc('v2home'); G.flash('.fm'); } },
   { id: 'v2guide2', t: 'First-month steps', d: 'Each step opens the right screen', k: '2nd visit ≤ 30d', run: () => { sc('v2booked'); ACT.fmsheet(); } },
-  { id: 'v2remind', t: 'Reminders in the app', d: '3 h and 1 h before the first class', k: 'Show-up rate', run: () => { sc('v2booked'); reminders(); } },
+  { id: 'v2remind', t: 'Reminders 3 h and 1 h before', d: 'Mobile pushes, shown on the lock screen', k: 'Show-up rate', run: () => reminders() },
   { id: 'v2expect', t: '“Your first visit” card', d: 'Arrive early, how check-in works, what to bring', k: 'Show-up rate', run: () => { sc('v2booked'); G.toItem(F.upcoming()[0]?.key); G.flash('.exp'); } },
   { id: 'v2resched', t: 'Reschedule instead of no-show', d: 'Move a booking in one tap', k: 'Show-up rate', run: () => { sc('v2booked'); const b = F.upcoming()[0]; if (b) { G.toItem(b.key); ACT.resched({ dataset: { key: b.key } }); } } },
   { id: 'v2habit', t: 'Second visit: “same time next week?”', d: 'One-tap rebooking of the slot you just did', k: '2nd visit ≤ 30d', run: () => { sc('v2after1'); quiet(); G.flash('.habit'); } },
@@ -263,6 +263,13 @@ const V2F = [
 G.VERS.v1 = { name: 'V1', sub: 'Funnel shortlist', d: 'One fix per funnel step: sign-up → app → first booking → first visit → second visit, plus support and self-service membership. Paid members, no free trial.', scen: V1S, feats: V1F, start: 'v1home' };
 G.VERS.v2 = { name: 'V2', sub: 'Role brief', d: 'Only what the role asks for: own activation with a guided first month in the app, and own membership management — clear, self-service, no dark patterns.', scen: V2S, feats: V2F, start: 'v2home' };
 G.VERS.full.start = 'onboarded';
+G.VERS.full.feats.splice(G.VERS.full.feats.findIndex(f => f.g === 'Habit & gamification'), 0,
+  { g: 'Mobile pushes (lock screen)' },
+  { id: 'fpseries', t: 'Day 1, 3, 7, 14, 30 after install', d: 'Until the first booking: check-ins to use, 1,000+ activities, picks', k: 'First booking', run: () => pushSeries() },
+  { id: 'fph3', t: '3 hours before the class', d: 'Time, place, distance; free cancel until 1 h before', k: 'Show-up rate', run: () => showLock(['h3']) },
+  { id: 'fph1', t: '1 hour before the class', d: 'When to leave; check-in code is ready', k: 'Show-up rate', run: () => showLock(['h1']) },
+  { id: 'fpsecond', t: 'Second visit at your time', d: 'The day after the first class, at the time picked in onboarding', k: '2nd visit ≤ 30d', run: () => showLock(['second']) },
+  { id: 'fpcomeback', t: 'Comeback after 10 days', d: 'A spot in a class that fits you', k: 'Retention', run: () => showLock(['comeback']) });
 
 if (!stored) { try { localStorage.setItem('pulso.ver', S.ver); } catch {} if (!hadHash) setTimeout(() => { S._quiet = true; G.setScenario('v1new'); S._quiet = false; }, 0); }
 };

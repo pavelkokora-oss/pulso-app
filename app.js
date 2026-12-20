@@ -96,8 +96,9 @@ function findItem(key) {
 }
 
 /* ---------- filtering ---------- */
-function venueMatch(v, f = S.f) {
+function venueMatch(v, f = S.f, cls) {
   const q = S.q.trim().toLowerCase();
+  if (!cls && S.forYou && S.prefs && window.PULSO_PREF && !window.PULSO_PREF.venue(v)) return false;
   if (q && !(`${v.name} ${v.cats.join(' ')} ${v.district}`.toLowerCase().includes(q))) return false;
   if (f.cats.length && !v.cats.some(c => f.cats.includes(c))) return false;
   if (f.online && !f.onsite) return false;
@@ -113,7 +114,8 @@ function classList() {
   return classesOn(S.day).filter(x => {
     if (x.start < S.tmin || x.start > S.tmax) return false;
     const f = { ...S.f, cats: [] };
-    if (!venueMatch(x.v, f) && !(q && x.c.name.toLowerCase().includes(q))) return false;
+    if (S.forYou && S.prefs && window.PULSO_PREF && !window.PULSO_PREF.cls(x)) return false;
+    if (!venueMatch(x.v, f, true) && !(q && x.c.name.toLowerCase().includes(q))) return false;
     if (S.f.cats.length && !S.f.cats.includes(x.c.cat) && !x.v.cats.some(c => S.f.cats.includes(c))) return false;
     return true;
   });
@@ -153,6 +155,7 @@ const backBar = (title, act = 'back', right = '') => `<header class="bar"><butto
 const chipBar = ctx => {
   const f = S.f;
   return `<div class="chips scroll">
+    <button class="chip fyc${S.forYou && S.prefs ? ' on' : ''}" data-a="foryou">${ui('spark', 15)} For you</button>
     <button class="chip ic${filtersActive() ? ' on' : ''}" data-a="filters" data-ctx="${ctx}" aria-label="Filters">${ui('sliders', 18)}</button>
     <button class="chip ic${S.favOnly ? ' on' : ''}" data-a="favonly" aria-label="Favourites">${ui('heart', 18)}</button>
     ${f.area ? `<button class="chip on" data-a="clrarea">Map area ${ui('close', 14)}</button>` : ''}
@@ -283,11 +286,11 @@ const VIEWS = {
     const x = findItem(key); if (!x) return backBar('Not found');
     const v = x.v, can = canUse(v), isToday = x.date === ymd(today0());
     let foot;
-    if (!S.me) foot = `<p class="fc">Your membership is inactive or you need to log in.</p>${x.type === 'class' && x.left ? `<button class="btn wide gift" data-a="trial" data-key="${esc(key)}">${ui('gift', 18)} Book your first class free</button>` : ''}<button class="btn ${x.type === 'class' && x.left ? 'ghost ' : ''}wide" data-a="login">Log in</button>`;
+    if (!S.me) foot = `<p class="fc">Your membership is inactive or you need to log in.</p>${x.type === 'class' && x.left && (window.PULSO_ALLOW ? window.PULSO_ALLOW('gift') : true) ? `<button class="btn wide gift" data-a="trial" data-key="${esc(key)}">${ui('gift', 18)} Book your first class free</button>` : ''}<button class="btn ${x.type === 'class' && x.left && (window.PULSO_ALLOW ? window.PULSO_ALLOW('gift') : true) ? 'ghost ' : ''}wide" data-a="login">Log in</button>`;
     else if (x.type === 'class' && x.booked) foot = `<p class="fc ok">✓ You're booked · ${longDate(x.d)}, ${toHM(x.start)}</p><button class="btn ghost wide" data-a="cancel" data-key="${esc(key)}">Cancel booking</button>`;
     else if (x.type === 'free' && S.me.checkins?.some(c => c.vid === v.id && c.date === x.date)) foot = `<p class="fc ok">✓ Checked in today</p>`;
     else if (!can.ok) foot = `<p class="fc">${esc(whyTxt(can))}</p>${can.why === 'plan' || can.why === 'trial' ? `<button class="btn wide" data-a="plans">${can.why === 'trial' ? 'Choose a membership' : 'Upgrade membership'}</button>` : ''}`;
-    else if (x.type === 'class' && can.gift) foot = x.left ? `<p class="fc gift-t">${ui('gift', 16)} ${S.me.giftUsed ? 'Your bonus class is on us' : 'Your first class is on us'} · no check-in used</p><button class="btn wide" data-a="book" data-key="${esc(key)}">Book for free</button>` : `<p class="fc warn">This class is full.</p>`;
+    else if (x.type === 'class' && can.gift) foot = x.left ? `<p class="fc gift-t">${ui('gift', 16)} ${!S.me.giftUsed ? 'Your first class is on us' : 'Uses a free class you earned'} · no check-in used</p><button class="btn wide" data-a="book" data-key="${esc(key)}">Book for free</button>` : `<p class="fc warn">This class is full.</p>`;
     else if (x.type === 'class') foot = x.left ? `<p class="fc">${x.left} of ${x.c.spots} spots left · counts as 1 check-in</p><button class="btn wide" data-a="book" data-key="${esc(key)}">Book</button>` : `<p class="fc warn">This class is full.</p>`;
     else foot = isToday ? `<p class="fc">No booking needed · counts as 1 check-in</p><button class="btn wide" data-a="checkin" data-id="${v.id}" data-name="${esc(x.c.name)}">Check in</button>` : `<p class="fc">Free training is open all day. Check in on the day you visit.</p>`;
     return `<div class="gal-wrap one"><div class="gi">${A.cover(v.art, hash(x.c.name) % 3)}</div><button class="ib fl l" data-a="back" aria-label="Back">${ui('back')}</button><div class="fl r"><button class="ib" data-a="share" aria-label="Share">${ui('share', 20)}</button></div></div>
@@ -366,7 +369,7 @@ const RESULTS = {
   venues() {
     const l = venuesList();
     if (!l.length) return empty('No results', 'Try adjusting your search or your filters in order to find what you\'re looking for.');
-    return `<p class="cnt-l mut">${l.length} venue${l.length > 1 ? 's' : ''}${S.favOnly ? ' in favourites' : ''}</p>${l.map(cardLg).join('')}<div class="spacer"></div>`;
+    return `<p class="cnt-l mut">${l.length} venue${l.length > 1 ? 's' : ''}${S.favOnly ? ' in favourites' : ''}${S.forYou && S.prefs ? ' picked for you' : ''}</p>${l.map(cardLg).join('')}<div class="spacer"></div>`;
   },
   venuesMap() {
     const l = D.venues.filter(v => venueMatch(v, { ...S.f, area: null }));
@@ -522,7 +525,8 @@ const ACT = {
   area: () => { const svg = $('.map.big'), r = svg.clientWidth / svg.clientHeight; let { x, y, w, h } = MV; const vr = w / h; if (r > vr) { const nh = w / r; y += (h - nh) / 2; h = nh; } else { const nw = h * r; x += (w - nw) / 2; w = nw; }
     const [wl, nt] = unpx(x, y), [el, sb] = unpx(x + w, y + h); S.f.area = { w: wl, e: el, n: nt, s: sb }; S.mapMoved = false; S.venuesView = 'list'; render(); toast('Showing venues in this map area'); },
   clrarea: () => { S.f.area = null; render(); },
-  resetf: () => { S.f = emptyF(); S.q = ''; S.favOnly = false; S.tmin = 300; S.tmax = 1380; render(); },
+  foryou: () => { if (!S.prefs) return ACT.prefs(); S.forYou = !S.forYou; render(); },
+  resetf: () => { S.f = emptyF(); S.q = ''; S.favOnly = false; S.forYou = false; S.tmin = 300; S.tmax = 1380; render(); },
   day: e => { S.day = +e.dataset.i; render(); },
   filters: e => { S.tf = JSON.parse(JSON.stringify(S.f)); openSheet({ v: 'filters', ctx: e.dataset.ctx }); },
   cats: e => { if (e.dataset.from !== 'filters') S.tf = JSON.parse(JSON.stringify(S.f)); S.catQ = ''; openSheet({ v: 'cats', from: e.dataset.from, ctx: S.sheet?.ctx || S.tab }); },
