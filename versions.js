@@ -93,6 +93,8 @@ api.hook = (name, arg) => {
 function monthCard() {
   if (!on('month') || !S.me) return '';
   const mv = monthVisits(); if (!mv) return '';
+  // shown once per new visit count; after a reload only the flame in the header stays
+  if (S._mcShow !== mv) { if (S.me.mcSeen === mv) return ''; S.me.mcSeen = mv; S._mcShow = mv; saveMe(); }
   const l = left(), p = member() ? plan(S.me.plan) : null;
   return `<section class="v1m"><div class="v1m-f">${F.flame(34)}<b>${mv}</b></div><div><b>${mv} visit${mv === 1 ? '' : 's'} in ${monthName()} — you're on a roll!</b><p class="mut">${l != null ? `Keep it up: ${l} of ${p.checkins} check-ins left this month.` : 'Keep it up — your body will thank you.'}</p>${p ? `<div class="meter sm"><i style="width:${Math.min(100, (p.checkins - l) / p.checkins * 100)}%"></i></div>` : ''}</div></section>`;
 }
@@ -179,6 +181,7 @@ const common = p => ({
   home: S1(p + 'home', 'Onboarded, nothing booked', 'Picks on Home', { me: H => newMember(H, { start: ago(1) }) }),
   booked: S1(p + 'booked', 'First class booked', 'Next up, reminders', { me: H => newMember(H, { start: ago(1) }), post: bookFirst }),
   after1: S1(p + 'after1', 'After the 1st class', 'Second visit', { me: H => newMember(H, { start: ago(3), checkins: [H.visit(1, 2)] }), fresh: true }),
+  after2: S1(p + 'after2', 'After 2 classes', 'Second visit done', { me: H => newMember(H, { start: ago(7), seenAtt: 1, checkins: [H.visit(6, 2), H.visit(1, 5)] }), keepSeen: true }),
   member: S1(p + 'member', 'Member, mid-month', '5 of 10 check-ins used', { me: H => H.memNow({ checkins: H.thisMonthVisits(5) }), post: toProfile }),
   near: S1(p + 'near', 'Check-ins running out', '8 of 10 used', { me: H => H.memNow({ checkins: H.thisMonthVisits(8) }), post: toProfile }),
   cancel: S1(p + 'cancel', 'Wants to cancel', 'Reason → offer → confirm', { me: H => H.memNow({ checkins: H.thisMonthVisits(3) }) }),
@@ -187,6 +190,7 @@ const c1 = common('v1'), c2 = common('v2');
 c1.home.s = 'Picks on Home, push series after install';
 c1.booked.s = 'Reminders 3 h and 1 h before';
 c1.after1.s = '“You crushed it”, visits this month, feed from where you went';
+c1.after2.s = '“You crushed it” again, 2 visits this month';
 c1.cancel.post = () => { toProfile(); S.cx = { step: 1 }; S.stack = [{ v: 'cancel' }]; };
 c2.home.s = 'Guided first month on Home';
 c2.booked.s = 'Checklist, what to expect, reschedule';
@@ -203,7 +207,7 @@ function register(ver, groups) {
 const V1S = register('v1', [
   ['App install → first booking', [c1.new, c1.home]],
   ['First booking → first visit', [c1.booked]],
-  ['First visit → second visit', [c1.after1]],
+  ['First visit → second visit', [c1.after1, c1.after2]],
   ['Membership management', [c1.member, c1.near, v1out, c1.cancel]],
 ]);
 const V2S = register('v2', [
@@ -225,6 +229,7 @@ const V1F = [
   { id: 'v1remind1', t: 'Push 1 hour before the class', d: 'When to leave; check-in code is ready', k: 'Show-up rate', run: () => showLock(['h1']) },
   { g: 'First visit → second visit' },
   { id: 'v1legend', t: '“You crushed it” + visits this month', d: 'Right after the first class; the count stays on Home', k: '2nd visit ≤ 30d', run: () => sc('v1after1') },
+  { id: 'v1legend2', t: 'Second visit: counter goes up', d: 'Same screen after visit 2; then only the flame in the header shows the count', k: '2nd visit ≤ 30d', run: () => sc('v1after2') },
   { id: 'v1because', t: 'Feed based on where you went', d: '“Because you went to …”: same studio, same activity', k: '2nd visit ≤ 30d', run: () => { sc('v1after1'); quiet(); G.flash('.bec'); } },
   { id: 'v1second', t: 'Second-visit push at your time', d: 'Uses the time of day picked in onboarding', k: '2nd visit ≤ 30d', run: () => secondPush() },
   { g: 'Retention & reputation' },

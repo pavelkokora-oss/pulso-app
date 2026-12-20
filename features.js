@@ -261,7 +261,7 @@ VIEWS.home = () => {
   const tr = D.venues.filter(v => v.trending).sort((a, b) => distM(a) - distM(b));
   const unread = S.notes.some(n => !n.read), att = attended().length;
   const fy = S.prefs ? recs(8) : [];
-  return `<header class="top"><h1>${greeting()}${S.me ? `, ${esc(S.me.first)}` : ''}</h1><div class="hdr-r">${att && on('loyalty') ? `<button class="flame-chip" data-a="tab" data-tab="profile" aria-label="Visits">${flame(18)}<b>${att}</b></button>` : ''}<button class="ib bell" data-a="notes" aria-label="Notifications">${ui('bell', 22)}${unread ? '<i class="dot"></i>' : ''}</button></div></header>
+  return `<header class="top"><h1>${greeting()}${S.me ? `, ${esc(S.me.first)}` : ''}</h1><div class="hdr-r">${att && (on('loyalty') || on('month')) && (on('loyalty') || monthVisits()) ? `<button class="flame-chip" data-a="tab" data-tab="profile" aria-label="Visits${on('loyalty') ? '' : ' this month'}">${flame(18)}<b>${on('loyalty') ? att : monthVisits()}</b></button>` : ''}<button class="ib bell" data-a="notes" aria-label="Notifications">${ui('bell', 22)}${unread ? '<i class="dot"></i>' : ''}</button></div></header>
     ${S.locBanner ? `<div class="banner"><span class="bi">${ui('nav', 18)}</span><div><b>Enable Location Permissions</b><p>Get personalized recommendations for venues and classes near you.</p><button class="lnk" data-a="shareloc">Share My Location</button></div><button class="ib sm" data-a="hidebanner" aria-label="Dismiss">${ui('close', 18)}</button></div>` : ''}
     ${nextBlock()}${on('gift') ? giftBlock() : ''}
     <section class="sec"><div class="sh"><h2>For you</h2>${S.prefs ? `<button class="lnk" data-a="prefs">Edit</button>` : ''}</div>

@@ -413,7 +413,7 @@ function setScenario(id) {
   cu?.pre?.();
   if (me) S.accounts[me.email] = me;
   const fresh = id === 'after1' || !!cu?.fresh;
-  S.me = me; if (me) { me.seenAtt = me.seenAtt ?? 0; me.evAtt = fresh ? 0 : (me.checkins.length + me.bookings.length); if (!fresh && id !== 'after2') me.seenAtt = me.checkins.length; }
+  S.me = me; if (me) { me.seenAtt = me.seenAtt ?? 0; me.evAtt = fresh ? 0 : (me.checkins.length + me.bookings.length); if (!fresh && id !== 'after2' && !cu?.keepSeen) me.seenAtt = me.checkins.length; }
   persist(); track('demo_scenario', { id }); S.scenId = id; try { localStorage.setItem('pulso.scen', id); } catch {}
   if (id === 'booked') { const r = F.recs(15).find(x => canUse(x.v).ok); if (r) ACT.book({ dataset: { key: r.key } }); }
   if (id === 'cancel') { S.tab = 'profile'; S.stack = [{ v: 'manage' }]; S.cx = { step: 1 }; S.stack.push({ v: 'cancel' }); }
