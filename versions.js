@@ -22,6 +22,8 @@ const hadHash = /demo=/.test(location.hash);
 S.ver = ALLOW[stored] ? stored : 'v1';
 
 const member = () => G.member();
+// demo member was renamed Alex → Dima; fix saved states from earlier visits
+if (S.me && S.me.first === 'Alex' && S.me.last === 'Demo') { S.me.first = 'Dima'; S.me.email = 'dima@demo.test'; saveMe(); }
 const monthVisits = () => { const m = ymd(today0()).slice(0, 7); return F.attended().filter(x => x.date.slice(0, 7) === m).length; };
 const monthName = () => today0().toLocaleString('en', { month: 'long' });
 const left = () => { if (!member()) return null; return Math.max(0, plan(S.me.plan).checkins - usage(null).total); };

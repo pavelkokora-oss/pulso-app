@@ -371,7 +371,7 @@ const PRESET = { interests: ['yoga', 'spa', 'hiit'], slots: ['evening'], days: [
 const POOL = D.venues.filter(v => v.classes?.length && v.limits.Classic != null);
 const visit = (daysAgo, k, free) => { const v = POOL[k % POOL.length], c = v.classes[k % v.classes.length]; return { vid: v.id, date: ymd(addDays(today0(), -daysAgo)), t: c.times[c.times.length - 1], name: c.name, cat: c.cat, ...(free ? { free } : {}) }; };
 const thisMonthVisits = n => { const dom = today0().getDate(); return Array.from({ length: n }, (_, i) => visit(Math.max(1, Math.round((i + 1) * (dom - 1) / (n + 1))), i + 1)); };
-const acct = o => ({ first: 'Alex', last: 'Demo', email: 'alex@demo.test', title: 'Mr', plan: null, dur: null, start: ymd(today0()), trial: true, bookings: [], checkins: [], giftUsed: false, bonus: 0, seenAtt: 0, evAtt: 0, app: true, ...o });
+const acct = o => ({ first: 'Dima', last: 'Demo', email: 'dima@demo.test', title: 'Mr', plan: null, dur: null, start: ymd(today0()), trial: true, bookings: [], checkins: [], giftUsed: false, bonus: 0, seenAtt: 0, evAtt: 0, app: true, ...o });
 const memberAcct = o => acct({ trial: false, plan: 'Classic', dur: 'monthly', giftUsed: true, fmDone: true, ...o });
 const SCEN = [
   { g: 'New member journey' },
@@ -498,7 +498,7 @@ ACT.refshare = () => {
 ACT.refsim = () => {
   if (earned() >= REF_MAX) return toast(`You've reached ${REF_MAX} free classes this year`);
   const list = S.me.refs || (S.me.refs = []), pend = list.find(x => x.status === 'invited');
-  const name = pend ? pend.name : FRIENDS.find(f => !list.some(x => x.name === f)) || 'Alex';
+  const name = pend ? pend.name : FRIENDS.find(f => !list.some(x => x.name === f)) || 'Sam';
   if (pend) Object.assign(pend, { status: 'joined', at: ymd(today0()) }); else list.push({ name, status: 'joined', at: ymd(today0()) });
   S.me.bonus = (S.me.bonus || 0) + 1; saveMe(); track('referral_converted', { n: earned() });
   renderSheet(); render();
@@ -578,7 +578,7 @@ const pzBox = items => { const x = items.find(y => y.push && y.id === S.cabPush)
 function cabHTML() {
   const vv = curVer(), groups = groupsOf(vv.scen), FEATS = vv.feats;
   let n = 0;
-  return `<header class="cab-h"><span class="logo">${api.logo()}</span><div><b>Demo cabinet</b><small>Onboarding & Activation ideas · pick a version, then a scenario or a feature</small></div></header>
+  return `<header class="cab-h"><span class="logo usc-l">USC</span><div><b>USC demo cabinet</b><small>Onboarding & Activation ideas · pick a version, then a scenario or a feature</small></div></header>
     <section class="cab-s"><h3>Version</h3>${verTabs()}</section>
     <section class="cab-s"><h3>Member journey</h3>${groups.map(g => `<div class="cab-g"><small>${g.g}</small><div class="cab-chips">${g.items.map(x => x.push ? `<button class="cab-chip pz${S.cabPush === x.id ? ' on' : ''}" data-a="cabpush" data-id="${x.id}" title="${esc(x.s)}">🔔 ${x.t}</button>` : `<button class="cab-chip${S.scenId === x.id && !S.cabPush ? ' on' : ''}" data-a="cabscen" data-id="${x.id}" title="${esc(x.s)}">${x.t}</button>`).join('')}</div>${pzBox(g.items)}</div>`).join('')}</section>
     <section class="cab-s"><h3>Current state</h3><dl class="cab-st">${stateRows().map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl></section>
