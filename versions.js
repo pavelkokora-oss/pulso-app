@@ -12,7 +12,7 @@ const later = (fn, ms) => timers().push(setTimeout(fn, ms));
 const ALL = ['gift', 'streak', 'loyalty', 'visited', 'agent', 'winback', 'renewal', 'upsellHome', 'fit', 'checklist', 'fmReward', 'habit', 'ref', 'expect', 'resched', 'because', 'month', 'outHome', 'upProfile', 'support', 'pushSeries', 'reminders'];
 const ALLOW = {
   full: new Set(ALL.filter(k => !['month', 'outHome', 'upProfile', 'mgButtons', 'gift', 'streak', 'checklist', 'fmReward'].includes(k))),
-  v1: new Set(['visited', 'renewal', 'because', 'month', 'outHome', 'upProfile', 'support', 'pushSeries', 'reminders']),
+  v1: new Set(['expect', 'visited', 'renewal', 'because', 'month', 'outHome', 'upProfile', 'support', 'pushSeries', 'reminders']),
   v2: new Set(['renewal', 'fit', 'checklist', 'habit', 'expect', 'resched', 'reminders']),
 };
 const on = k => (ALLOW[S.ver] || ALLOW.full).has(k);
@@ -261,6 +261,7 @@ const V1F = [
   { id: 'v1series', t: 'Pushes on day 1, 3, 7, 14 and 30', d: 'After install, until the first booking — shown on the lock screen', k: 'First booking', run: () => pushSeries() },
   { g: 'First booking → first visit' },
   { id: 'v1remind3', t: 'Push 3 hours before the class', d: 'Time, place, distance; free cancel until 1 h before', k: 'Show-up rate', run: () => showLock(['h3']) },
+  { id: 'v1expect', t: '“Your first visit” card', d: 'On the booked class: arrive early, how check-in works, what to bring', k: 'Show-up rate', run: () => { sc('v1booked'); G.toItem(F.upcoming()[0]?.key); G.flash('.exp'); } },
   { id: 'v1remind1', t: 'Push 1 hour before the class', d: 'When to leave; check-in code is ready', k: 'Show-up rate', run: () => showLock(['h1']) },
   { g: 'First visit → second visit' },
   { id: 'v1legend', t: '“You crushed it!” after the 1st visit', d: 'Right after the first class; the count stays on Home', k: '2nd visit ≤ 30d', run: () => sc('v1after1') },
