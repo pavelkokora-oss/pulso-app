@@ -101,7 +101,7 @@ function legend(first) {
 api.hook = (name, arg) => {
   if (S.ver === 'full') return false;
   if (name === 'celebrate') {
-    if (S.ver === 'v1') legend(arg); else toast('First visit done ✓');
+    if (S.ver === 'v1') { if (monthVisits() <= 1) legend(arg); } else toast('First visit done ✓');
     return true;
   }
   return false;
@@ -206,7 +206,7 @@ const c1 = common('v1'), c2 = common('v2');
 c1.home.s = 'Picks on Home, push series after install';
 c1.booked.s = 'Reminders 3 h and 1 h before';
 c1.after1.s = '“You crushed it”, visits this month, feed from where you went';
-c1.after2.s = '“Two for two!”, 2 visits this month';
+c1.after2.s = 'No popup — 2 visits this month on Home and in the 🔥 counter';
 c1.cancel.post = () => { toProfile(); S.cx = { step: 1 }; S.stack = [{ v: 'cancel' }]; };
 c2.home.s = 'Guided first month on Home';
 c2.booked.s = 'Checklist, what to expect, reschedule';
@@ -246,7 +246,7 @@ const V1F = [
   { id: 'v1remind1', t: 'Push 1 hour before the class', d: 'When to leave; check-in code is ready', k: 'Show-up rate', run: () => showLock(['h1']) },
   { g: 'First visit → second visit' },
   { id: 'v1legend', t: '“You crushed it!” after the 1st visit', d: 'Right after the first class; the count stays on Home', k: '2nd visit ≤ 30d', run: () => sc('v1after1') },
-  { id: 'v1legend2', t: '“Two for two!” after the 2nd visit', d: 'Own text for visit 2; then only the flame in the header shows the count', k: '2nd visit ≤ 30d', run: () => sc('v1after2') },
+  { id: 'v1legend2', t: 'Second visit: counter goes up', d: 'No popup after visit 2; then only the flame in the header shows the count', k: '2nd visit ≤ 30d', run: () => sc('v1after2') },
   { id: 'v1because', t: 'Feed based on where you went', d: '“Because you went to …”: same studio, same activity', k: '2nd visit ≤ 30d', run: () => { sc('v1after1'); quiet(); G.flash('.bec'); } },
   { id: 'v1visited', t: '“Visited” filter and tag', d: 'In Classes & Venues: rebook places you\'ve been in one tap', k: '2nd visit ≤ 30d', run: () => { sc('v1after2'); quiet(); S.visitedOnly = true; S.tab = 'classes'; const vs = window.PULSO_VISITED(); for (let i = 0; i < 7; i++) if (classesOn(i).some(x => vs.has(x.v.id))) { S.day = i; break; } render(); G.flash('[data-a=visitedonly]'); } },
   { id: 'v1second', t: 'Second-visit push at your time', d: 'Uses the time of day picked in onboarding', k: '2nd visit ≤ 30d', run: () => secondPush() },
