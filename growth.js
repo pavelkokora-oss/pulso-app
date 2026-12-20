@@ -396,7 +396,7 @@ function setScenario(id) {
   if (!verOfScen(id).includes(S.ver)) { S.ver = verOfScen(id)[0]; try { localStorage.setItem('pulso.ver', S.ver); } catch {} }
   const memNow = (o = {}) => memberAcct({ start: ymd(addDays(today0(), -Math.min(15, today0().getDate() - 1))), ...o });
   (api.timers || []).splice(0).forEach(clearTimeout);
-  S.notes = []; S.chat = []; S.sup = null; S.forYou = false; $('#lock')?.remove(); S.stack = []; S.sheet = null; S.tab = 'home'; S.cx = null; S.onb = null; S.onbDone = true; S.prefs = JSON.parse(JSON.stringify(PRESET));
+  S.notes = []; S.chat = []; S.sup = null; S.forYou = false; S.visitedOnly = false; $('#lock')?.remove(); S.stack = []; S.sheet = null; S.tab = 'home'; S.cx = null; S.onb = null; S.onbDone = true; S.prefs = JSON.parse(JSON.stringify(PRESET));
   $('#fx')?.classList.remove('show'); $('#push')?.classList.remove('show');
   let me = null;
   const fresh0 = (n, o = {}) => memberAcct({ start: ymd(addDays(today0(), -n)), ...o });
@@ -521,6 +521,7 @@ const FEATS = [
   { id: 'onb', t: 'Onboarding questionnaire', d: 'Interests, time of day, days, goal, level, reminders opt-in', k: 'Activation', run: () => sc('guest') },
   { id: 'foryou', t: '“For you” on Home', d: 'Classes matched to the answers, with the reason shown', k: 'First booking', run: () => { sc('onboarded'); flash('.fy'); } },
   { id: 'forfilter', t: '“For you” filter in Classes & Venues', d: 'One chip on top: only what matches your answers', k: 'First booking', run: () => { sc('onboarded'); S.forYou = true; S.tab = 'classes'; render(); flash('.fyc'); } },
+  { id: 'visited', t: '“Visited” filter and tag', d: 'Rebook places you\'ve been in one tap — Classes & Venues', k: '2nd visit ≤ 30d', run: () => { sc('active'); S.visitedOnly = true; S.tab = 'venues'; S.venuesView = 'list'; render(); flash('[data-a=visitedonly]'); } },
   { id: 'agent', t: 'Agent tab — text and voice', d: 'Say what you feel like, get bookable options (EN / RU)', k: 'First booking', run: () => { sc('onboarded'); S.tab = 'agent'; render(); } },
   { g: 'First visit' },
   { id: 'expect', t: '“Your first visit” card', d: 'Arrive early, how check-in works, what to bring', k: 'Show-up rate', run: () => { sc('booked'); toItem(F.upcoming()[0]?.key); flash('.exp'); } },

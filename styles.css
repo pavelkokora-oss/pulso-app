@@ -546,3 +546,4 @@ svg{display:block}
 .lk-n strong{display:block;font-size:14.5px;margin-top:2px}.lk-n em{display:block;font-style:normal;font-size:13.5px;opacity:.92;line-height:1.35}
 .lk-x{margin-top:auto;align-self:center;background:none;border:0;color:#fff;opacity:.75;font-size:12.5px;padding:10px}
 .chip.fyc{gap:5px}.chip.fyc.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.vis-t{display:inline-flex;align-items:center;gap:3px;margin-top:6px;padding:2px 8px;border-radius:9px;background:rgba(60,207,122,.14);color:#5fd895;font-size:11.5px;font-weight:700}

@@ -9,10 +9,10 @@ const timers = () => api.timers || (api.timers = []);
 const later = (fn, ms) => timers().push(setTimeout(fn, ms));
 
 /* ================= which feature is on in which version ================= */
-const ALL = ['gift', 'streak', 'loyalty', 'agent', 'winback', 'renewal', 'upsellHome', 'fit', 'checklist', 'fmReward', 'habit', 'ref', 'expect', 'resched', 'because', 'month', 'outHome', 'upProfile', 'mgButtons', 'support', 'pushSeries', 'reminders'];
+const ALL = ['gift', 'streak', 'loyalty', 'visited', 'agent', 'winback', 'renewal', 'upsellHome', 'fit', 'checklist', 'fmReward', 'habit', 'ref', 'expect', 'resched', 'because', 'month', 'outHome', 'upProfile', 'mgButtons', 'support', 'pushSeries', 'reminders'];
 const ALLOW = {
   full: new Set(ALL.filter(k => !['month', 'outHome', 'upProfile', 'mgButtons', 'gift', 'streak', 'checklist', 'fmReward'].includes(k))),
-  v1: new Set(['renewal', 'because', 'month', 'outHome', 'upProfile', 'mgButtons', 'support', 'pushSeries', 'reminders']),
+  v1: new Set(['visited', 'renewal', 'because', 'month', 'outHome', 'upProfile', 'mgButtons', 'support', 'pushSeries', 'reminders']),
   v2: new Set(['renewal', 'fit', 'checklist', 'habit', 'expect', 'resched', 'reminders']),
 };
 const on = k => (ALLOW[S.ver] || ALLOW.full).has(k);
@@ -231,6 +231,7 @@ const V1F = [
   { id: 'v1legend', t: '“You crushed it” + visits this month', d: 'Right after the first class; the count stays on Home', k: '2nd visit ≤ 30d', run: () => sc('v1after1') },
   { id: 'v1legend2', t: 'Second visit: counter goes up', d: 'Same screen after visit 2; then only the flame in the header shows the count', k: '2nd visit ≤ 30d', run: () => sc('v1after2') },
   { id: 'v1because', t: 'Feed based on where you went', d: '“Because you went to …”: same studio, same activity', k: '2nd visit ≤ 30d', run: () => { sc('v1after1'); quiet(); G.flash('.bec'); } },
+  { id: 'v1visited', t: '“Visited” filter and tag', d: 'In Classes & Venues: rebook places you\'ve been in one tap', k: '2nd visit ≤ 30d', run: () => { sc('v1after2'); quiet(); S.visitedOnly = true; S.tab = 'classes'; const vs = window.PULSO_VISITED(); for (let i = 0; i < 7; i++) if (classesOn(i).some(x => vs.has(x.v.id))) { S.day = i; break; } render(); G.flash('[data-a=visitedonly]'); } },
   { id: 'v1second', t: 'Second-visit push at your time', d: 'Uses the time of day picked in onboarding', k: '2nd visit ≤ 30d', run: () => secondPush() },
   { g: 'Retention & reputation' },
   { id: 'v1support', t: 'Customer support in the app', d: 'Live chat: check-in, no-show fee, payments, plan, venue', k: 'Retention · rating', run: () => { sc('v1member'); ACT.support(); } },

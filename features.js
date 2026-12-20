@@ -48,6 +48,7 @@ window.PULSO_PREF = {
   cls: x => { const p = S.prefs, cats = catsOf(p), sl = x.start != null ? slotOf(x.start) : null, wd = [0, 6].includes(x.d.getDay()) ? 'weekends' : 'weekdays';
     return (!cats.size || cats.has(x.c.cat) || x.v.cats.some(c => cats.has(c))) && (!p.slots?.length || (sl && p.slots.includes(sl.id))) && (!p.days?.length || p.days.includes(wd)) && distM(x.v) <= (p.dist || 3000); },
 };
+window.PULSO_VISITED = () => new Set(attended().map(a => a.vid));
 const LOY = 10;
 const loyalty = () => { const n = attended().length; return { n, prog: n % LOY, earned: Math.floor(n / LOY), left: LOY - (n % LOY) }; };
 function scoreItem(x, p) {

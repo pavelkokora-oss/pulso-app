@@ -99,6 +99,7 @@ function findItem(key) {
 function venueMatch(v, f = S.f, cls) {
   const q = S.q.trim().toLowerCase();
   if (!cls && S.forYou && S.prefs && window.PULSO_PREF && !window.PULSO_PREF.venue(v)) return false;
+  if (S.visitedOnly && !visitedSet().has(v.id)) return false;
   if (q && !(`${v.name} ${v.cats.join(' ')} ${v.district}`.toLowerCase().includes(q))) return false;
   if (f.cats.length && !v.cats.some(c => f.cats.includes(c))) return false;
   if (f.online && !f.onsite) return false;
@@ -146,8 +147,10 @@ const saveMe = () => { S.accounts[S.me.email] = S.me; persist(); };
 /* ---------- reusable bits ---------- */
 const heart = (id, cls = '') => `<button class="fav ${cls}${isFav(id) ? ' on' : ''}" data-a="fav" data-id="${id}" aria-label="Save">${ui('heart', 20)}</button>`;
 const cardSm = v => `<article class="vc" data-a="venue" data-id="${v.id}"><div class="ph">${A.cover(v.art, hash(v.id) % 3)}${v.plus ? '<span class="plus">Plus</span>' : ''}</div><h3>${esc(v.name)}</h3><p class="mut">${v.cats.slice(0, 3).join(' · ')}</p>${stars(v.rating, v.reviews)}<p class="mut">${esc(v.district)} · ${distTxt(v)}</p></article>`;
-const cardLg = v => `<article class="vl" data-a="venue" data-id="${v.id}"><div class="ph">${A.cover(v.art, hash(v.id) % 3)}${heart(v.id, 'ov')}${v.plus ? '<span class="plus">Plus</span>' : ''}</div><div class="vb"><div class="row"><h3>${esc(v.name)}</h3><span class="mut">${distTxt(v)}</span></div><p class="mut">${v.cats.slice(0, 3).join(' · ')}</p>${stars(v.rating, v.reviews, true)}</div></article>`;
-const classRow = x => `<article class="cr" data-a="item" data-key="${esc(x.key)}"><div class="th">${A.cover(x.v.art, hash(x.c.name) % 3)}</div><div><h3>${esc(x.c.name)}</h3><p>${x.type === 'free' ? 'All day' : `${toHM(x.start)}–${toHM(x.end)}`}</p>${x.v && S.tab === 'classes' && !S.stack.length ? `<p class="mut">${x.v.instant ? `<span class="bolt">${ui('bolt', 13)}</span>` : ''}${esc(x.v.name)} – ${distTxt(x.v)}</p>` : ''}<p class="mut">${ui('tag', 13)} ${esc(x.c.cat)}</p>${x.type === 'class' ? `<p class="${x.booked ? 'ok' : x.left ? 'mut' : 'warn'}">${x.booked ? '✓ Booked' : x.left ? `${x.left}/${x.c.spots} spots left` : 'Full'}</p>` : ''}</div></article>`;
+const visitedSet = () => ((window.PULSO_ALLOW ? window.PULSO_ALLOW('visited') : true) && window.PULSO_VISITED) ? window.PULSO_VISITED() : new Set();
+const visTag = id => visitedSet().has(id) ? `<span class="vis-t">${ui('check', 12)} Visited</span>` : '';
+const cardLg = v => `<article class="vl" data-a="venue" data-id="${v.id}"><div class="ph">${A.cover(v.art, hash(v.id) % 3)}${heart(v.id, 'ov')}${v.plus ? '<span class="plus">Plus</span>' : ''}</div><div class="vb"><div class="row"><h3>${esc(v.name)}</h3><span class="mut">${distTxt(v)}</span></div><p class="mut">${v.cats.slice(0, 3).join(' · ')}</p>${stars(v.rating, v.reviews, true)}${visTag(v.id)}</div></article>`;
+const classRow = x => `<article class="cr" data-a="item" data-key="${esc(x.key)}"><div class="th">${A.cover(x.v.art, hash(x.c.name) % 3)}</div><div><h3>${esc(x.c.name)}</h3><p>${x.type === 'free' ? 'All day' : `${toHM(x.start)}–${toHM(x.end)}`}</p>${x.v && S.tab === 'classes' && !S.stack.length ? `<p class="mut">${x.v.instant ? `<span class="bolt">${ui('bolt', 13)}</span>` : ''}${esc(x.v.name)} – ${distTxt(x.v)}</p>` : ''}<p class="mut">${ui('tag', 13)} ${esc(x.c.cat)}</p>${S.tab === 'classes' && !S.stack.length ? visTag(x.v.id) : ''}${x.type === 'class' ? `<p class="${x.booked ? 'ok' : x.left ? 'mut' : 'warn'}">${x.booked ? '✓ Booked' : x.left ? `${x.left}/${x.c.spots} spots left` : 'Full'}</p>` : ''}</div></article>`;
 const empty = (title, text, btn = 'Reset filters', act = 'resetf') => `<div class="empty">${A.ILL.search}<h2>${title}</h2><p>${text}</p><button class="btn" data-a="${act}">${btn}</button></div>`;
 const toggle = (id, on, label, sub) => `<label class="tg"><span><b>${label}</b>${sub ? `<small>${sub}</small>` : ''}</span><input type="checkbox" id="${id}" data-tf="${id.replace('tf-', '')}" ${on ? 'checked' : ''}><i></i></label>`;
 const dayStrip = (sel, act) => `<div class="days scroll">${[0, 1, 2, 3, 4, 5, 6].map(i => `<button class="${i === sel ? 'on' : ''}" data-a="${act}" data-i="${i}">${dayLabel(i)}</button>`).join('')}</div>`;
@@ -156,6 +159,7 @@ const chipBar = ctx => {
   const f = S.f;
   return `<div class="chips scroll">
     <button class="chip fyc${S.forYou && S.prefs ? ' on' : ''}" data-a="foryou">${ui('spark', 15)} For you</button>
+    ${visitedSet().size ? `<button class="chip fyc${S.visitedOnly ? ' on' : ''}" data-a="visitedonly">${ui('check', 15)} Visited</button>` : ''}
     <button class="chip ic${filtersActive() ? ' on' : ''}" data-a="filters" data-ctx="${ctx}" aria-label="Filters">${ui('sliders', 18)}</button>
     <button class="chip ic${S.favOnly ? ' on' : ''}" data-a="favonly" aria-label="Favourites">${ui('heart', 18)}</button>
     ${f.area ? `<button class="chip on" data-a="clrarea">Map area ${ui('close', 14)}</button>` : ''}
@@ -369,7 +373,7 @@ const RESULTS = {
   venues() {
     const l = venuesList();
     if (!l.length) return empty('No results', 'Try adjusting your search or your filters in order to find what you\'re looking for.');
-    return `<p class="cnt-l mut">${l.length} venue${l.length > 1 ? 's' : ''}${S.favOnly ? ' in favourites' : ''}${S.forYou && S.prefs ? ' picked for you' : ''}</p>${l.map(cardLg).join('')}<div class="spacer"></div>`;
+    return `<p class="cnt-l mut">${l.length} venue${l.length > 1 ? 's' : ''}${S.favOnly ? ' in favourites' : ''}${S.forYou && S.prefs ? ' picked for you' : ''}${S.visitedOnly ? ' you\'ve been to' : ''}</p>${l.map(cardLg).join('')}<div class="spacer"></div>`;
   },
   venuesMap() {
     const l = D.venues.filter(v => venueMatch(v, { ...S.f, area: null }));
@@ -525,8 +529,9 @@ const ACT = {
   area: () => { const svg = $('.map.big'), r = svg.clientWidth / svg.clientHeight; let { x, y, w, h } = MV; const vr = w / h; if (r > vr) { const nh = w / r; y += (h - nh) / 2; h = nh; } else { const nw = h * r; x += (w - nw) / 2; w = nw; }
     const [wl, nt] = unpx(x, y), [el, sb] = unpx(x + w, y + h); S.f.area = { w: wl, e: el, n: nt, s: sb }; S.mapMoved = false; S.venuesView = 'list'; render(); toast('Showing venues in this map area'); },
   clrarea: () => { S.f.area = null; render(); },
+  visitedonly: () => { S.visitedOnly = !S.visitedOnly; render(); },
   foryou: () => { if (!S.prefs) return ACT.prefs(); S.forYou = !S.forYou; render(); },
-  resetf: () => { S.f = emptyF(); S.q = ''; S.favOnly = false; S.forYou = false; S.tmin = 300; S.tmax = 1380; render(); },
+  resetf: () => { S.f = emptyF(); S.q = ''; S.favOnly = false; S.forYou = false; S.visitedOnly = false; S.tmin = 300; S.tmax = 1380; render(); },
   day: e => { S.day = +e.dataset.i; render(); },
   filters: e => { S.tf = JSON.parse(JSON.stringify(S.f)); openSheet({ v: 'filters', ctx: e.dataset.ctx }); },
   cats: e => { if (e.dataset.from !== 'filters') S.tf = JSON.parse(JSON.stringify(S.f)); S.catQ = ''; openSheet({ v: 'cats', from: e.dataset.from, ctx: S.sheet?.ctx || S.tab }); },
